@@ -6,7 +6,8 @@ say. It runs the [s3-bibliometric](https://github.com/AI-Growth-Lab/s3-bibliomet
 of the **same version**, so R and Python give identical results, and every improvement to the
 Python library reaches R with the next release.
 
-[![S3 runs counted](https://img.shields.io/github/downloads/AI-Growth-Lab/s3-bibliometric/usage-counter/run.txt?label=S3%20runs%20counted&displayAssetName=false&color=0f6b74&style=for-the-badge)](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter)
+[![S3 downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAI-Growth-Lab%2Fs3-bibliometric%2Fstats%2Fbadge.json&style=for-the-badge)](https://pypistats.org/packages/s3-bibliometric)
+[![S3 runs counted](https://img.shields.io/github/downloads/AI-Growth-Lab/s3-bibliometric/usage-counter/run.txt?label=S3%20runs%20counted&displayAssetName=false&color=0f6b74)](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter)
 
 S3 project and code: [github.com/AI-Growth-Lab/s3-bibliometric](https://github.com/AI-Growth-Lab/s3-bibliometric) ·
 Paper: [doi.org/10.1016/j.jbusres.2026.116582](https://doi.org/10.1016/j.jbusres.2026.116582) ·

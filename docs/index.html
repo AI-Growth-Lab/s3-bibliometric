@@ -153,7 +153,8 @@ html:not(.js) .js-only{display:none}
         <span class="fact"><b>Free</b> and open source</span>
         <span class="fact">No coding needed</span>
         <a class="fact" id="s3-version" href="https://pypi.org/project/s3-bibliometric/">Latest version on <b>PyPI</b></a>
-        <a class="fact live" id="s3-runs" href="https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter" title="Finished S3 runs of people who agreed to be counted" hidden><b></b> S3 runs counted</a>
+        <a class="fact live" id="s3-downloads" href="https://pypistats.org/packages/s3-bibliometric" title="Total downloads from PyPI, without mirror sites; updated every day" hidden><b></b> downloads</a>
+        <a class="fact" id="s3-runs" href="https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter" title="Finished S3 runs of people who agreed to be counted" hidden><b></b> S3 runs counted</a>
       </div>
       <div class="refs" aria-label="Code, package and method">
         <span>Code and user guide: <a href="https://github.com/AI-Growth-Lab/s3-bibliometric">github.com/AI-Growth-Lab/s3-bibliometric</a> · Package: <a href="https://pypi.org/project/s3-bibliometric/">PyPI</a></span>
@@ -463,13 +464,23 @@ document.documentElement.classList.add('js');
     .catch(()=>{});
 })();
 
+// Total downloads: written every day to the branch "stats" by .github/workflows/downloads.yml.
+(function(){
+  const el=document.getElementById('s3-downloads');
+  if(!el||!window.fetch) return;
+  fetch('https://raw.githubusercontent.com/AI-Growth-Lab/s3-bibliometric/stats/badge.json')
+    .then(r=>r.ok?r.json():null)
+    .then(d=>{if(d&&/^[0-9,]+$/.test(d.message)){el.querySelector('b').textContent=d.message;el.hidden=false;}})
+    .catch(()=>{});
+})();
+
 // The live number of counted runs: downloads of one file in the usage-counter release.
 (function(){
   const el=document.getElementById('s3-runs');
   if(!el||!window.fetch) return;
   fetch('https://api.github.com/repos/AI-Growth-Lab/s3-bibliometric/releases/tags/usage-counter')
     .then(r=>r.ok?r.json():null)
-    .then(d=>{const a=((d&&d.assets)||[]).find(x=>x.name==='run.txt'); if(a&&Number.isInteger(a.download_count)){el.querySelector('b').textContent=a.download_count.toLocaleString('en');el.hidden=false;}})
+    .then(d=>{const a=((d&&d.assets)||[]).find(x=>x.name==='run.txt'); if(a&&a.download_count>0){el.querySelector('b').textContent=a.download_count.toLocaleString('en');el.hidden=false;}})
     .catch(()=>{});
 })();
 

@@ -8,11 +8,12 @@ S3 reads the titles and abstracts of a field's papers, finds its research themes
 they cite and build on each other. Use it in your browser, from Claude or ChatGPT, in a notebook,
 from Python or from R.
 
-[![S3 runs counted](https://img.shields.io/github/downloads/AI-Growth-Lab/s3-bibliometric/usage-counter/run.txt?label=S3%20runs%20counted&displayAssetName=false&color=0f6b74&style=for-the-badge)](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter)
+[![S3 downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAI-Growth-Lab%2Fs3-bibliometric%2Fstats%2Fbadge.json&style=for-the-badge)](https://pypistats.org/packages/s3-bibliometric)
 
 [![Paper](https://img.shields.io/badge/paper-J.%20Bus.%20Res.%20219%2C%20116582-0f6b74)](https://doi.org/10.1016/j.jbusres.2026.116582)
 [![PyPI](https://img.shields.io/pypi/v/s3-bibliometric?label=PyPI&color=0f6b74)](https://pypi.org/project/s3-bibliometric/)
 [![Downloads](https://img.shields.io/pypi/dm/s3-bibliometric?label=downloads&color=0f6b74)](https://pypistats.org/packages/s3-bibliometric)
+[![S3 runs counted](https://img.shields.io/github/downloads/AI-Growth-Lab/s3-bibliometric/usage-counter/run.txt?label=S3%20runs%20counted&displayAssetName=false&color=0f6b74)](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter)
 [![Guide](https://img.shields.io/badge/guide-step%20by%20step-0f6b74)](https://ai-growth-lab.github.io/s3-bibliometric/)
 [![App](https://img.shields.io/badge/app-s3--bibliometric.com-0f6b74)](https://s3-bibliometric.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/LICENSE)
@@ -223,8 +224,9 @@ coupling, BERTopic and random clusters (Tables 5–7).
 
 ## 🔢 Help show that S3 is used
 
-The big number at the top is live: finished S3 runs of people who agreed to be counted. Counting is **off
-unless you say yes**, and sends only that a run finished: no name, file, papers or settings.
+Two live numbers are at the top. **S3 downloads** is the total from PyPI since the first version (November
+2026), updated every day; it leaves out mirror sites but includes automated downloads. **S3 runs counted** is
+finished S3 runs of people who agreed to be counted. Counting runs is **off unless you say yes**, and sends only that a run finished: no name, file, papers or settings.
 
 | Where you use S3 | How to be counted |
 |---|---|

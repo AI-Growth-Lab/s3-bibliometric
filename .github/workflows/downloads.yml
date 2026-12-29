@@ -1,0 +1,35 @@
+# Once a day: the total number of PyPI downloads, for the README badge and the guide page.
+# Kept on the separate branch "stats", so the main history stays clean.
+name: Download count
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: downloads
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the stats branch
+        run: |
+          if git fetch --depth 1 origin stats; then
+            git worktree add stats FETCH_HEAD
+          else
+            git worktree add --detach stats
+            cd stats && git checkout --orphan stats && git rm -rfq .
+          fi
+      - run: python3 .github/scripts/downloads.py stats
+      - name: Save if it changed
+        run: |
+          cd stats
+          git add history.json badge.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Download count $(date -u +%F)"
+          git push origin HEAD:refs/heads/stats

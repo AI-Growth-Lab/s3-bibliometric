@@ -747,6 +747,10 @@ unless you say yes.** The live total is the "S3 runs counted" badge in the
 [README](https://github.com/AI-Growth-Lab/s3-bibliometric#readme) and on the
 [step-by-step guide](https://ai-growth-lab.github.io/s3-bibliometric/).
 
+It is not the same as the "S3 downloads" number beside it, which is the total from
+[PyPI](https://pypistats.org/packages/s3-bibliometric) since the first version, updated every day. Downloads leave
+out mirror sites but include automated downloads and repeat installs, and they do not say whether S3 was run.
+
 - **What happens when you say yes:** after each finished analysis, S3 downloads one tiny file
   ([`run.txt`](https://github.com/AI-Growth-Lab/s3-bibliometric/releases/tag/usage-counter)) from its GitHub
   page, and GitHub counts the downloads. Opening a saved run again is not counted.
