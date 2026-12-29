@@ -205,7 +205,9 @@ def compare_prepared(df: pd.DataFrame, emb: np.ndarray, pairs: Sequence[Tuple[in
                               floor_value if floor else None)
             H_dir = mask(H)
             ths = density_thresholds(H_dir, counts) if default_scan else cfg.thresholds
-        _, best, part = threshold_scan(H_dir, H, ths, seed, method=method)
+        _, best, part = threshold_scan(H_dir, H, ths, seed, method=method,
+                                       progress=lambda _, f: say(f"Map {k + 1}/{len(cands)}: {name}",
+                                                                 (k + 0.8 * f) / len(cands)))
         if best is None:
             skipped.append({"map": name, "reason": "no community structure at any threshold"})
             continue

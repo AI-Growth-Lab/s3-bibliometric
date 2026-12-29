@@ -75,6 +75,16 @@ def default_thresholds(model_name: str) -> tuple:
     return MPNET_THRESHOLDS if resolve_model(model_name) == DEFAULT_MODEL else WIDE_THRESHOLDS
 
 
+def citation_note(name: str) -> str:
+    """A warning for models trained on citation links (SPECTER, SPECTER2, SciNCL): their text
+    similarity already contains citations, so QI and MI are not independent evidence. Else ""."""
+    full = resolve_model(name).lower()
+    if "specter" not in full and "scincl" not in full:
+        return ""
+    return ("This embedding model was trained on citation links between papers, so checking its communities "
+            "against citations (QI, MI, within-community citation share) is not fully independent evidence.")
+
+
 def model_table() -> List[Dict[str, object]]:
     return [{"key": k, "model": m, "kind": kind, "max_tokens": mt, "description": d,
              "download": SIZES.get(k, ""), "default": m == DEFAULT_MODEL}

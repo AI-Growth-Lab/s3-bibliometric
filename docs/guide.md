@@ -193,7 +193,7 @@ s3bib report scopus.csv --map hybrid     # screen, then the full report on the r
 
 The report shows the comparison as **Q0** at the top of the methods appendix, and the methods
 paragraph says which map was used and why. In Claude, the `compare_maps` tool runs it before
-`run_s3_analysis`.
+the analysis.
 
 On the command line, `s3bib report scopus.csv` asks which model to use and whether to use the
 Scopus API; in Claude, the assistant asks the same two questions before the first run.
@@ -547,9 +547,13 @@ start it on your computer with `uvx`, which installs it from PyPI, so Claude can
    `"env": {"SCOPUS_API_KEY": "your-key"}`, and restart Claude Desktop. The first run downloads the model (about 420 MB) and takes a few minutes; later
    runs are fast.
 
+   The analysis runs in the background: Claude tells you the stage and percentage, and you can say
+   "cancel the run" or, in a new chat, "how is my S3 run going?". Keep Claude Desktop open until it
+   is done; closing it stops the run.
+
 **Papers in several languages?** Add "use the multilingual model" to your request. S3
-downloads it from HuggingFace the first time (about 1.1 GB). If that fails or takes too long in
-the chat, download it once in Terminal (Mac) or PowerShell (Windows), then ask again:
+downloads it from HuggingFace the first time (about 1.1 GB), as part of the background run. If
+that fails, download it once in Terminal (Mac) or PowerShell (Windows), then ask again:
 
 ```bash
 uvx --from s3-bibliometric s3bib download-model multilingual
@@ -655,8 +659,12 @@ Notes:
 | Tool | What it does |
 |---|---|
 | `compare_maps` | Before the analysis: compare the text map with text+coupling, text+cocitation and text+direct on your corpus and recommend one |
-| `run_s3_analysis` | Run S3 on a CSV/XLSX (year range, map option, strict citation matching); returns a `run_id` and a summary |
+| `start_s3_run` | Start S3 on a CSV/XLSX in the background (year range, model, map option, strict citation matching); returns a `job_id` at once, so the chat's time limit does not apply |
+| `get_run_status` | Stage and percentage of a background run; when it is done, a compact overview (papers in and out, settings, silhouette, SII, QI/MI, largest communities) |
+| `cancel_run` | Stop a background run |
+| `run_s3_analysis` | The same analysis in one waiting call, for small files or your own scripts |
 | `list_embedding_models` | The language models you can choose (default: mpnet, as in the S3 paper) |
+| `download_embedding_model` | Download a language model and check it loads, without running S3 |
 | `enrich_citations` | Exact, complete reference lists from the Scopus API: exact citations, and coupling from cited Scopus IDs (needs `SCOPUS_API_KEY` in the server's environment) |
 | `list_runs` | Saved runs |
 | `list_questions` | The ranked research questions for a level (1, 2 or 3) and whether your data supports each |
@@ -664,7 +672,7 @@ Notes:
 | `build_report` | The literature-review report (or every question in order), at a level |
 | `get_threshold_scan` | Silhouette / SII / communities for each threshold |
 | `list_communities` | Community table incl. QI/MI and saved labels |
-| `get_community` | Central papers with abstracts, keywords, TF-IDF terms |
+| `get_community` | Central papers with abstracts, keywords, TF-IDF terms, citations within, into and out of the community |
 | `save_community_labels` | Store the labels the assistant proposes |
 | `get_outliers` | Unconnected papers + nearest community |
 | `get_citation_structure` | Community × community citation matrix + QI/MI |
@@ -680,6 +688,10 @@ Notes:
 Prompts: **`s3_guided`** walks through the questions stage by stage; **`s3_report`** writes the
 intellectual-structure report. Runs are saved in `~/s3bib_runs` (change it with the
 `S3BIB_HOME` environment variable).
+
+Background runs are done one at a time; a second one waits. If you choose a model trained on citation
+links, such as `specter`, the overview says that QI and MI are then not fully independent evidence for
+the communities, because the model has already learned from citations.
 
 ## Use it from Python
 

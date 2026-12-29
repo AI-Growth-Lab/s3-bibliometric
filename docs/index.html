@@ -261,7 +261,7 @@ files.download("s3_report.html")</span><button class="copy" type="button">Copy</
           <span class="mut">Paste rather than type (TextEdit can turn typed quotes into curly ones). If the file already has <code>"mcpServers"</code>, add only the <code>"s3-bibliometric"</code> part inside it.</span></div></li>
         <li><div><b class="do">Ask Claude</b>, naming the tools so it uses them:
           <div class="ask">Use the s3-bibliometric tools to run S3 on ~/Downloads/scopus.csv, label the themes and build the literature-review report.</div>
-          <span class="mut">Claude asks which language model to use (the default is fine) and whether you have a Scopus API key.</span></div></li>
+          <span class="mut">Claude asks which language model to use (the default is fine) and whether you have a Scopus API key. S3 then runs in the background and Claude reports its progress; keep Claude Desktop open until it is done.</span></div></li>
       </ol>
       <details><summary>If something goes wrong</summary><div class="inner"><ul>
         <li><b>Claude says it cannot find S3</b>, or tries to install a library itself: the tools are not loaded. Check that <b>s3-bibliometric</b> is in the tools menu of the chat box, that the config file is valid (straight quotes, every bracket closed), and restart Claude.</li>

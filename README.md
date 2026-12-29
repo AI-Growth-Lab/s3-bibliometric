@@ -141,7 +141,7 @@ Input data and where to get it: [`docs/data-format.md`](https://github.com/AI-Gr
 |---|---|
 | [Step-by-step guide](https://ai-growth-lab.github.io/s3-bibliometric/) | Setup for Claude Desktop, Claude Code, ChatGPT, Colab and R, in pictures |
 | [Scopus export](https://ai-growth-lab.github.io/s3-bibliometric/scopus-export.html) | Which fields to tick, and why |
-| [User guide](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md) | The full manual: maps and the hybrid screening, triples, networks, the three levels, the report, every option, the 23 Claude tools |
+| [User guide](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md) | The full manual: maps and the hybrid screening, triples, networks, the three levels, the report, every option, the 27 Claude tools |
 | [R package](https://github.com/AI-Growth-Lab/s3-bibliometric/tree/main/r) | `s3bibliometric`: the same results from R |
 | [Method](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/method.md) · [Metrics](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/metrics.md) · [Data](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/data-format.md) | The method and its measures |
 

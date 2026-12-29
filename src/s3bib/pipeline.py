@@ -287,6 +287,8 @@ def embed_texts(texts: List[str], model_name: str, batch_size: int = 32,
         if cache_file.exists():
             return np.load(cache_file)
 
+    if progress and model_name not in _MODELS:
+        progress("Loading the embedding model (downloaded the first time)", 0.0)
     model = _get_model(model_name)
     chunks = []
     n_batches = max(1, (len(texts) + batch_size - 1) // batch_size)

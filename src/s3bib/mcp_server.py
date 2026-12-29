@@ -11,22 +11,28 @@ Runs are stored in $S3BIB_HOME (default ~/s3bib_runs).
 """
 from __future__ import annotations
 
+import functools
 import hashlib
+import inspect
 import json
 import logging
 import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pandas as pd
 
 try:  # mcp >= 2
     from mcp.server.mcpserver import Context, MCPServer as _Server
+    from mcp.server.mcpserver.exceptions import ToolError
 except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import Context, FastMCP as _Server
+    from mcp.server.fastmcp.exceptions import ToolError
 
+from .jobs import ACTIVE, Jobs
+from .models import citation_note
 from .pipeline import S3Config, S3Result, run_s3
 
 # stdout is the MCP channel: send all logs to stderr.
@@ -36,19 +42,22 @@ for _noisy in ("httpx", "httpcore", "huggingface_hub", "sentence_transformers"):
 
 HOME = Path(os.environ.get("S3BIB_HOME", "~/s3bib_runs")).expanduser()
 _RUNS: Dict[str, S3Result] = {}
+_JOBS = Jobs(HOME / "_jobs")
 
 mcp = _Server(
     "s3-bibliometric",
     instructions=(
         "Tools for the S3 (Semantic Similarity Score) bibliometric method. "
-        "Before the first run_s3_analysis, ask the user two questions unless they already "
+        "Before the first run, ask the user two questions unless they already "
         "answered: (1) which embedding model to use (call list_embedding_models; the default "
         "is mpnet, the model of the published S3 paper; multilingual for corpora in several languages; "
-        "for a model other than mpnet call download_embedding_model first, and if it fails give the user "
-        "the Terminal command from its error), and (2) whether they want exact "
+        "the first run downloads the model), and (2) whether they want exact "
         "citations from the Scopus API (needs SCOPUS_API_KEY set in this MCP server's "
         "environment; never ask the user to paste a key into the chat). "
-        "Typical flow: run_s3_analysis (the text map, the published method, by default; "
+        "Run S3 with start_s3_run, which returns a job_id at once, then call get_run_status(job_id) until "
+        "the status is completed, failed or cancelled, telling the user the stage and percentage now and then; "
+        "cancel_run stops it. (run_s3_analysis does the same in one blocking call; chat apps can time out on it.) "
+        "Typical flow: start_s3_run (the text map, the published method, by default; "
         "map_relations=\"hybrid\" when the user asks for a hybrid map, which screens text plus each "
         "citation relation at 5-40% weight and keeps a hybrid only if it raises both silhouette and QI; "
         "compare_maps shows that screening on its own) -> enrich_citations (with a Scopus key: exact, complete reference lists; "
@@ -67,6 +76,33 @@ mcp = _Server(
 )
 
 
+def _tool(fn: Callable) -> Callable:
+    """Register fn as an MCP tool whose error messages reach the chat. The MCP library (2.x) shows
+    the model the text of a ToolError only; any other exception arrives as "Error executing tool",
+    without S3's explanation (file not found, how to download a model, ...)."""
+    def explain(ex: Exception) -> ToolError:
+        plain = isinstance(ex, (ValueError, RuntimeError)) and str(ex)
+        return ToolError(str(ex) if plain else f"{type(ex).__name__}: {ex}")
+
+    if inspect.iscoroutinefunction(fn):
+        @functools.wraps(fn)
+        async def wrapped(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return await fn(*args, **kwargs)
+            except Exception as ex:
+                logging.getLogger("s3bib").exception("%s failed", fn.__name__)
+                raise explain(ex) from ex
+    else:
+        @functools.wraps(fn)
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return fn(*args, **kwargs)
+            except Exception as ex:
+                logging.getLogger("s3bib").exception("%s failed", fn.__name__)
+                raise explain(ex) from ex
+    return mcp.tool()(wrapped)
+
+
 # ---------------------------------------------------------------------------
 def _run_dir(run_id: str) -> Path:
     return HOME / run_id
@@ -79,6 +115,110 @@ def _get(run_id: str) -> S3Result:
             raise ValueError(f"Unknown run_id '{run_id}'. Use list_runs to see available runs.")
         _RUNS[run_id] = S3Result.load(d)
     return _RUNS[run_id]
+
+
+def _is_saved(run_id: str) -> bool:
+    return (_run_dir(run_id) / "run.json").exists()
+
+
+def _plan_run(csv_path: str, start_year: Optional[int], end_year: Optional[int], seed: int,
+              threshold: Optional[float], community_method: str, embedding_model: str,
+              remove_duplicates: bool, map_relations: str, strict_citations: bool,
+              significant_ties_only: bool) -> Tuple[Path, str, S3Config]:
+    """(file, run_id, settings) of a run. The same file and options always give the same run_id."""
+    p = Path(csv_path).expanduser()
+    if not p.exists():
+        raise ValueError(f"File not found: {p}")
+    if community_method not in ("leiden", "louvain"):
+        raise ValueError("community_method must be 'leiden' or 'louvain'")
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", p.stem)[:40]
+    key = (f"{p.resolve()}|{p.stat().st_size}|{start_year}|{end_year}|{seed}|{threshold}|"
+           f"{community_method}|{embedding_model}|{remove_duplicates}")
+    if map_relations not in ("s3", "text") or strict_citations:  # keeps earlier run ids unchanged
+        key += f"|{map_relations}|{strict_citations}"
+    if significant_ties_only:
+        key += "|backbone"
+    run_id = f"{stem}_{hashlib.sha1(key.encode()).hexdigest()[:8]}"
+    cfg = S3Config(start_year=start_year, end_year=end_year, seed=seed,
+                   cache_dir=str(HOME / "_cache"), threshold=threshold,
+                   community_method=community_method, model_name=embedding_model,
+                   dedupe=remove_duplicates, map_weights=map_relations,
+                   citation_match="strict" if strict_citations else "lenient",
+                   backbone=significant_ties_only)
+    return p, run_id, cfg
+
+
+def _compute(p: Path, run_id: str, cfg: S3Config, progress: Any) -> None:
+    res = run_s3(p, cfg, progress=progress)
+    res.save(_run_dir(run_id))
+    _RUNS[run_id] = res
+
+
+def _job_view(job: Dict[str, Any]) -> Dict[str, Any]:
+    """What the chat sees of a job."""
+    import time
+    out = {k: job[k] for k in ("job_id", "run_id", "input", "status", "stage", "progress_pct") if k in job}
+    if job["started"]:
+        out["elapsed_seconds"] = round((job["finished"] or time.time()) - job["started"])
+    if job["status"] in ACTIVE:
+        out["poll_after_seconds"] = 5
+        if job["cancel_requested"]:
+            out["message"] = "Cancel requested: the run stops at its next step."
+    elif job["status"] == "failed":
+        out["error"] = job["error"]
+    return out
+
+
+def _run_overview(run_id: str, top_n: int = 10) -> Dict[str, Any]:
+    """A finished run in a size that fits a chat: counts, settings, quality, largest communities."""
+    res = _get(run_id)
+    P, cfg, best = res.papers, res.config, res.best or {}
+    n, n_in = len(P), len(P) + len(res.removed)
+    clustered = int(P["community"].notna().sum())
+    comms = _records(res.communities().head(max(1, min(50, top_n))))
+    m = res.citation_metrics()
+    comm = P["community"].astype("float").to_numpy()
+    inside = sum(comm[i] == comm[j] for i, j in res.citation_pairs)  # NaN never equals NaN
+    years = P["year"].dropna()
+    weights = cfg.map_weights
+    out: Dict[str, Any] = {
+        "run_id": run_id,
+        "papers": {"records_read": n_in, "analysed": n, "removed": len(res.removed),
+                   "in_communities": clustered, "in_communities_pct": round(100 * clustered / n, 1),
+                   "years": [int(years.min()), int(years.max())] if len(years) else None},
+        "settings": {"embedding_model": cfg.model_name,
+                     "map": weights if weights else "text", "community_method": cfg.community_method,
+                     "threshold": best.get("threshold"), "seed": cfg.seed},
+        "quality": {"silhouette": _round(best.get("silhouette")), "sii": _round(best.get("sii")),
+                    "communities": len(res.communities()), "citation_links": len(res.citation_pairs),
+                    "within_community_citation_share":
+                        round(float(inside) / len(res.citation_pairs), 4) if res.citation_pairs else None,
+                    "main_communities": len(m) or None,
+                    "mean_qi_main": _round(m["qi"].mean()) if len(m) else None,
+                    "mean_mi_main": _round(m["mi"].mean()) if len(m) else None},
+        "largest_communities": [
+            {"community": c["community"], "label": c["label"], "papers": c["n_papers"],
+             "top_terms": [t for t, _ in res.top_terms(c["community"], 8)],
+             "qi": _round(c.get("qi")), "mi": _round(c.get("mi")),
+             **{k: None if c.get(k) is None else int(c[k])
+                for k in ("within_citations", "inward_citations", "outward_citations")}} for c in comms],
+        "saved_in": str(_run_dir(run_id)),
+        "next": "get_community for each main community, then save_community_labels, then build_report.",
+    }
+    if len(res.removed):
+        out["papers"]["removed_because"] = res.removed["reason"].value_counts().to_dict()
+    note = citation_note(cfg.model_name)
+    if note:
+        out["settings"]["citation_independence_warning"] = note
+    return out
+
+
+def _records(df: pd.DataFrame) -> List[Dict[str, Any]]:
+    return json.loads(df.to_json(orient="records"))  # plain Python numbers, NaN as None
+
+
+def _round(v: Any) -> Any:
+    return round(float(v), 4) if isinstance(v, float) else v
 
 
 def _paper_dict(row: pd.Series, abstract_chars: int) -> Dict[str, Any]:
@@ -100,7 +240,7 @@ def _paper_dict(row: pd.Series, abstract_chars: int) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-@mcp.tool()
+@_tool
 def run_s3_analysis(
     csv_path: str,
     start_year: Optional[int] = None,
@@ -134,41 +274,98 @@ def run_s3_analysis(
     stops short titles such as "Introduction" from matching unrelated references.
     significant_ties_only=True keeps only coupling, co-citation and co-authorship ties that are
     significant under a degree-preserving null model (in the map and Q35-Q37). Can take several minutes
-    for thousands of papers the first time; embeddings are cached afterwards.
+    for thousands of papers the first time (embeddings are cached afterwards), longer than many
+    chat apps wait: prefer start_s3_run, the same run in the background.
 
     Returns a run_id plus a summary: best threshold, communities, outlier count.
     """
-    p = Path(csv_path).expanduser()
-    if not p.exists():
-        raise ValueError(f"File not found: {p}")
-    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", p.stem)[:40]
-    key = (f"{p.resolve()}|{p.stat().st_size}|{start_year}|{end_year}|{seed}|{threshold}|"
-           f"{community_method}|{embedding_model}|{remove_duplicates}")
-    if map_relations not in ("s3", "text") or strict_citations:  # keeps earlier run ids unchanged
-        key += f"|{map_relations}|{strict_citations}"
-    if significant_ties_only:
-        key += "|backbone"
-    run_id = f"{stem}_{hashlib.sha1(key.encode()).hexdigest()[:8]}"
-
-    if not rerun and (_run_dir(run_id) / "run.json").exists():
+    p, run_id, cfg = _plan_run(csv_path, start_year, end_year, seed, threshold, community_method,
+                               embedding_model, remove_duplicates, map_relations, strict_citations,
+                               significant_ties_only)
+    if not rerun and _is_saved(run_id):
         res = _get(run_id)
     else:
-        cfg = S3Config(start_year=start_year, end_year=end_year, seed=seed,
-                       cache_dir=str(HOME / "_cache"), threshold=threshold,
-                       community_method=community_method, model_name=embedding_model,
-                       dedupe=remove_duplicates, map_weights=map_relations,
-                       citation_match="strict" if strict_citations else "lenient",
-                       backbone=significant_ties_only)
-        res = run_s3(p, cfg, progress=False)  # stdout is the MCP channel: no progress bar
-        res.save(_run_dir(run_id))
-        _RUNS[run_id] = res
+        job = _JOBS.busy()
+        if job:  # two runs at once would share the global random seeds
+            raise ValueError(f"A background run is in progress ({job['job_id']}). Use start_s3_run, "
+                             "which queues this one after it.")
+        _compute(p, run_id, cfg, False)  # stdout is the MCP channel: no progress bar
+        res = _RUNS[run_id]
     out = {"run_id": run_id, "embedding_model": res.config.model_name, **res.summary()}
     if len(res.removed):
         out["removed_records"] = res.removed["reason"].value_counts().to_dict()
+    note = citation_note(res.config.model_name)
+    if note:
+        out["citation_independence_warning"] = note
     return out
 
 
-@mcp.tool()
+@_tool
+def start_s3_run(
+    csv_path: str,
+    start_year: Optional[int] = None,
+    end_year: Optional[int] = None,
+    seed: int = 42,
+    rerun: bool = False,
+    threshold: Optional[float] = None,
+    community_method: str = "leiden",
+    embedding_model: str = "mpnet",
+    remove_duplicates: bool = True,
+    map_relations: str = "text",
+    strict_citations: bool = False,
+    significant_ties_only: bool = False,
+) -> Dict[str, Any]:
+    """Start an S3 run on a Scopus CSV/Excel export in the background and return a job_id at once,
+    so no chat time limit applies, also when the embedding model still has to be downloaded. Same
+    options, method and run_id as run_s3_analysis (its description explains the options). Then call
+    get_run_status(job_id) until the status is completed, failed or cancelled. Runs are done one
+    at a time; a second start waits in the queue. If the run was already saved, status is
+    "completed" straight away and there is no job: use the run_id (rerun=True computes it again)."""
+    p, run_id, cfg = _plan_run(csv_path, start_year, end_year, seed, threshold, community_method,
+                               embedding_model, remove_duplicates, map_relations, strict_citations,
+                               significant_ties_only)
+    if not rerun and _is_saved(run_id):
+        return {"status": "completed", "already_saved": True, **_run_overview(run_id)}
+    job = _JOBS.start(run_id, lambda progress: _compute(p, run_id, cfg, progress), {"input": p.name})
+    return _job_view(job)
+
+
+@_tool
+async def get_run_status(job_id: Optional[str] = None, wait_seconds: float = 20,
+                         top_n_communities: int = 10) -> Dict[str, Any]:
+    """Progress of a run started with start_s3_run: status (queued, running, completed, failed,
+    cancelled), stage and progress_pct. Waits up to wait_seconds (at most 45) for the run to finish
+    before answering, so you can call it again straight away while the status is queued or running.
+    When completed it returns a compact overview: papers in and out, settings, silhouette and SII,
+    QI and MI, and the top_n_communities largest communities with their terms. Without job_id: the
+    latest job (e.g. in a new chat)."""
+    import asyncio
+    import time
+    if job_id is None:
+        jobs = _JOBS.all()
+        if not jobs:
+            raise ValueError("No background runs yet. Start one with start_s3_run, or see list_runs.")
+        job_id = jobs[0]["job_id"]
+    end = time.monotonic() + max(0.0, min(45.0, wait_seconds))
+    job = _JOBS.get(job_id)
+    while job["status"] in ACTIVE and time.monotonic() < end:
+        await asyncio.sleep(0.5)
+        job = _JOBS.get(job_id)
+    out = _job_view(job)
+    if job["status"] == "completed":
+        out.update(await asyncio.to_thread(_run_overview, job["run_id"], top_n_communities))
+    return out
+
+
+@_tool
+def cancel_run(job_id: str) -> Dict[str, Any]:
+    """Stop a run started with start_s3_run. A waiting run stops at once; a running one at its next
+    step (usually seconds; a model download finishes first). Nothing is saved for a cancelled run,
+    and an earlier saved result of the same run is kept. A finished run is not changed."""
+    return _job_view(_JOBS.cancel(job_id))
+
+
+@_tool
 def compare_maps(csv_path: Optional[str] = None, embedding_model: str = "mpnet",
                  start_year: Optional[int] = None, end_year: Optional[int] = None, seed: int = 42,
                  extended: bool = False, strict_citations: bool = False,
@@ -208,7 +405,7 @@ def compare_maps(csv_path: Optional[str] = None, embedding_model: str = "mpnet",
             "citation_links": ch["n_links"], "hidden_links": ch["n_heldout"]}
 
 
-@mcp.tool()
+@_tool
 def list_embedding_models() -> List[Dict[str, Any]]:
     """Embedding models the user can choose for run_s3_analysis (key, model, kind, max tokens,
     description). Default: mpnet, the model used in the published S3 paper."""
@@ -216,10 +413,10 @@ def list_embedding_models() -> List[Dict[str, Any]]:
     return model_table()
 
 
-@mcp.tool()
+@_tool
 def download_embedding_model(embedding_model: str = "mpnet") -> Dict[str, Any]:
     """Download an embedding model from HuggingFace (or find it in the local cache) and check it
-    loads, before run_s3_analysis. Use it when the user picks a model other than mpnet (e.g.
+    loads, before run_s3_analysis (start_s3_run downloads the model itself). Use it when the user picks a model other than mpnet (e.g.
     multilingual, about 1.1 GB): the first download can take minutes. If it fails, show the user
     the error's steps, in particular the Terminal command `uvx --from s3-bibliometric s3bib
     download-model <key>`, which downloads the model without the chat's time limit."""
@@ -233,7 +430,7 @@ def download_embedding_model(embedding_model: str = "mpnet") -> Dict[str, Any]:
     return {"ok": True, "model": full, "seconds": round(time.time() - t, 1)}
 
 
-@mcp.tool()
+@_tool
 def enrich_citations(run_id: str) -> Dict[str, Any]:
     """Exact, complete reference lists from the Scopus Abstract Retrieval API, for every paper of
     the run (by EID). The in-corpus citation links become exact, and bibliographic coupling uses
@@ -254,7 +451,7 @@ def enrich_citations(run_id: str) -> Dict[str, Any]:
     return {"ok": True, **stats}
 
 
-@mcp.tool()
+@_tool
 def list_runs() -> List[Dict[str, Any]]:
     """List saved S3 runs (run_id, number of papers, best threshold, labels saved?)."""
     out = []
@@ -268,14 +465,14 @@ def list_runs() -> List[Dict[str, Any]]:
     return out
 
 
-@mcp.tool()
+@_tool
 def get_threshold_scan(run_id: str) -> List[Dict[str, Any]]:
     """Threshold scan table: threshold, silhouette, clustered papers, SII,
     number of communities and edges. The best threshold maximises SII."""
     return _get(run_id).scan
 
 
-@mcp.tool()
+@_tool
 def list_communities(run_id: str, min_size: int = 2) -> List[Dict[str, Any]]:
     """All communities (largest first) with size, citations, year span, saved label,
     and QI/MI citation metrics when References were available."""
@@ -283,7 +480,7 @@ def list_communities(run_id: str, min_size: int = 2) -> List[Dict[str, Any]]:
     return json.loads(df.to_json(orient="records"))
 
 
-@mcp.tool()
+@_tool
 def get_community(
     run_id: str,
     community_id: int,
@@ -292,24 +489,31 @@ def get_community(
 ) -> Dict[str, Any]:
     """Details for one community, to interpret or label it: the most central papers
     (eigenvector centrality, then citations) with abstracts, top author keywords and
-    top TF-IDF terms. Set abstract_chars=0 to return titles only."""
+    top TF-IDF terms. citation_flows (main communities, when References were available): within
+    the community, inward and outward from/to the rest of the corpus, local (within + inward) and
+    global (Scopus "Cited by"). Set abstract_chars=0 to return titles only."""
     res = _get(run_id)
     papers = res.community_papers(community_id, n=max_papers)
     if papers.empty:
         raise ValueError(f"Community {community_id} not found in run {run_id}.")
     info = res.communities(min_size=1)
     info = info[info["community"] == community_id]
+    m = res.citation_metrics()
+    m = m[m["community"] == community_id] if len(m) else m
+    flows = _records(m[["within_citations", "inward_citations", "outward_citations",
+                        "local_citations", "global_citations"]])[0] if len(m) else None
     return {
         "community": community_id,
         "label": res.labels.get(community_id, ""),
         "stats": json.loads(info.to_json(orient="records"))[0] if len(info) else {},
+        "citation_flows": flows,
         "top_keywords": res.top_keywords(community_id),
         "top_terms": res.top_terms(community_id),
         "central_papers": [_paper_dict(r, abstract_chars) for _, r in papers.iterrows()],
     }
 
 
-@mcp.tool()
+@_tool
 def get_outliers(run_id: str, limit: int = 20) -> List[Dict[str, Any]]:
     """Papers with no S3 link above the chosen threshold (the "irrelevant" set),
     most cited first, with their nearest similarity and suggested community."""
@@ -323,7 +527,7 @@ def get_outliers(run_id: str, limit: int = 20) -> List[Dict[str, Any]]:
     return out
 
 
-@mcp.tool()
+@_tool
 def get_citation_structure(run_id: str) -> Dict[str, Any]:
     """In-corpus citation flows between the largest communities (rows cite columns),
     plus QI (within-community citations / size) and MI (share of field citations).
@@ -340,7 +544,7 @@ def get_citation_structure(run_id: str) -> Dict[str, Any]:
             "metrics": json.loads(res.citation_metrics().to_json(orient="records"))}
 
 
-@mcp.tool()
+@_tool
 def get_knowledge_tree(run_id: str, window_years: int = 5, n_communities: int = 15,
                        min_links: int = 2) -> Dict[str, Any]:
     """Knowledge tree: papers per community in each time window, and links from earlier to
@@ -355,7 +559,7 @@ def get_knowledge_tree(run_id: str, window_years: int = 5, n_communities: int = 
             "links": json.loads(links.sort_values(["from_window", "to_window"]).to_json(orient="records"))}
 
 
-@mcp.tool()
+@_tool
 def search_papers(run_id: str, query: str, top_k: int = 10) -> List[Dict[str, Any]]:
     """Semantic search over the run's papers (same embedding model as S3)."""
     res = _get(run_id)
@@ -369,7 +573,7 @@ def search_papers(run_id: str, query: str, top_k: int = 10) -> List[Dict[str, An
     return out
 
 
-@mcp.tool()
+@_tool
 def save_community_labels(run_id: str, labels: Dict[str, str]) -> Dict[str, Any]:
     """Store short topic labels for communities, e.g. {"0": "Open innovation", "1": "..."}.
     Labels are saved with the run and included in exports."""
@@ -380,7 +584,7 @@ def save_community_labels(run_id: str, labels: Dict[str, str]) -> Dict[str, Any]
     return {"saved": len(labels), "labels": {str(k): v for k, v in sorted(res.labels.items())}}
 
 
-@mcp.tool()
+@_tool
 def export_results(run_id: str, output_dir: Optional[str] = None) -> Dict[str, str]:
     """Write CSV outputs (papers with community + label, community table, threshold
     scan, citation matrix) to output_dir (default: the run folder)."""
@@ -388,7 +592,7 @@ def export_results(run_id: str, output_dir: Optional[str] = None) -> Dict[str, s
     return res.export(output_dir or (_run_dir(run_id) / "export"))
 
 
-@mcp.tool()
+@_tool
 def export_networks(run_id: str, output_dir: Optional[str] = None) -> Dict[str, Any]:
     """Export the networks behind S3 at three levels: one-mode (papers tied by S3 similarity
     and/or citations), two-mode (papers + authors, keywords, journals, institutions,
@@ -401,7 +605,7 @@ def export_networks(run_id: str, output_dir: Optional[str] = None) -> Dict[str, 
     return {"summary": json.loads(res.networks().to_json(orient="records")), "files": files}
 
 
-@mcp.tool()
+@_tool
 def list_questions(run_id: str, include_prediction: bool = False, level: int = 2) -> List[Dict[str, Any]]:
     """The ranked research questions of the S3 method, in three levels:
     level 1 = the published S3 method (text similarity map; each question says whether it is
@@ -415,7 +619,7 @@ def list_questions(run_id: str, include_prediction: bool = False, level: int = 2
     return json.loads(t.to_json(orient="records"))
 
 
-@mcp.tool()
+@_tool
 def answer_question(run_id: str, question_id: str, max_rows: int = 20,
                     prediction: bool = False) -> Dict[str, Any]:
     """Answer one ranked question, e.g. "Q8" (foundational papers) or "Q21"
@@ -425,7 +629,7 @@ def answer_question(run_id: str, question_id: str, max_rows: int = 20,
     return _get(run_id).answer(question_id, prediction=prediction or None).to_dict(max_rows=max_rows)
 
 
-@mcp.tool()
+@_tool
 def build_report(run_id: str, output_path: Optional[str] = None,
                  title: Optional[str] = None, prediction: bool = False, level: int = 2,
                  layout: str = "review") -> Dict[str, str]:
@@ -445,7 +649,7 @@ def build_report(run_id: str, output_path: Optional[str] = None,
 # ---------------------------------------------------------------------------
 # knowledge-graph triples
 # ---------------------------------------------------------------------------
-@mcp.tool()
+@_tool
 def add_triples(run_id: str, path: str) -> Dict[str, Any]:
     """Add knowledge-graph triples from a file (CSV, Excel, JSON or JSON lines) to a run. Columns:
     paper_id (EID, DOI or title), subject, relation, object (optional: subject_type, object_type,
@@ -462,7 +666,7 @@ def add_triples(run_id: str, path: str) -> Dict[str, Any]:
     return report
 
 
-@mcp.tool()
+@_tool
 def triple_extraction_options() -> Dict[str, Any]:
     """Which ways of extracting triples work on this computer: "claude-code" (the user's Claude
     plan via the Claude Code command line), "codex" (the user's ChatGPT plan via the Codex command
@@ -472,7 +676,7 @@ def triple_extraction_options() -> Dict[str, Any]:
     return {**available_backends(), "chat": "ready: you extract the triples in this conversation"}
 
 
-@mcp.tool()
+@_tool
 async def extract_triples(run_id: str, backend: str = "claude-code", model: Optional[str] = None,
                           batch_size: int = 15, max_papers: Optional[int] = None,
                           ctx: Optional[Context] = None) -> Dict[str, Any]:
@@ -495,7 +699,7 @@ async def extract_triples(run_id: str, backend: str = "claude-code", model: Opti
     return out
 
 
-@mcp.tool()
+@_tool
 def next_triple_batch(run_id: str, batch_size: int = 15) -> Dict[str, Any]:
     """In-chat extraction, step 1: the next papers without triples (id, title, abstract), the
     extraction instructions, and the progress so far. Extract the triples yourself, following the
@@ -505,7 +709,7 @@ def next_triple_batch(run_id: str, batch_size: int = 15) -> Dict[str, Any]:
     return next_batch(_get(run_id), batch_size)
 
 
-@mcp.tool()
+@_tool
 def save_triples(run_id: str, paper_ids: List[str], triples: List[Dict[str, Any]]) -> Dict[str, Any]:
     """In-chat extraction, step 2: save the triples you extracted for one batch (each with
     paper_id, subject, subject_type, relation, object, object_type, evidence) and mark the batch's
