@@ -10,6 +10,7 @@ from Python or from R.
 
 [![Paper](https://img.shields.io/badge/paper-J.%20Bus.%20Res.%20219%2C%20116582-0f6b74)](https://doi.org/10.1016/j.jbusres.2026.116582)
 [![PyPI](https://img.shields.io/pypi/v/s3-bibliometric?label=PyPI&color=0f6b74)](https://pypi.org/project/s3-bibliometric/)
+[![Downloads](https://img.shields.io/pypi/dm/s3-bibliometric?label=downloads&color=0f6b74)](https://pypistats.org/packages/s3-bibliometric)
 [![Guide](https://img.shields.io/badge/guide-step%20by%20step-0f6b74)](https://ai-growth-lab.github.io/s3-bibliometric/)
 [![App](https://img.shields.io/badge/app-s3--bibliometric.com-0f6b74)](https://s3-bibliometric.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/LICENSE)
