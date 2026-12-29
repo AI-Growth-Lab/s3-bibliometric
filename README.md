@@ -230,7 +230,7 @@ coupling, BERTopic and random clusters (Tables 5–7).
 
 Two live numbers are at the top. **S3 downloads** is the total from PyPI since the first version (November
 2026), updated every day; it leaves out mirror sites but includes automated downloads. **S3 runs counted** is
-finished S3 runs of people who agreed to be counted. Counting runs is **off unless you say yes**, and sends only that a run finished: no name, file, papers or settings.
+finished S3 runs of people who agreed to be counted; it is a minimum, because GitHub counts runs close together on one computer as one. Counting runs is **off unless you say yes**, and sends only that a run finished: no name, file, papers or settings.
 
 | Where you use S3 | How to be counted |
 |---|---|

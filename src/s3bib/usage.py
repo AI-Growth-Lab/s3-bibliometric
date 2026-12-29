@@ -2,7 +2,7 @@
 
 Off until the user says yes. Then every finished analysis downloads one tiny file from S3's own
 GitHub repository, and GitHub counts the downloads. That number is public (the badge in the
-README). Nothing about the user, the file, the papers or the settings is sent; as with any
+README); it is a minimum, because GitHub counts runs close together on one computer as one. Nothing about the user, the file, the papers or the settings is sent; as with any
 download, GitHub sees the computer's internet address. S3's authors see only the total.
 
     s3bib.count_usage(True)     # count my runs from now on

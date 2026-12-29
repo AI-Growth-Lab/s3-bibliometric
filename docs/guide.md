@@ -771,9 +771,10 @@ One answer covers Claude, Terminal, Python and R on the same computer (it is kep
 `~/s3bib_runs/_usage.json`). In Colab, set it in each new session. `DO_NOT_TRACK=1` in the environment always
 switches it off.
 
-The number is a lower bound of use, because it leaves out everyone who did not opt in. It is also not
-protected: anyone can download the file by hand and raise it. Describe it as "runs counted with
-users' consent", not as the number of users.
+The number is a minimum. It leaves out everyone who did not opt in, and GitHub counts downloads from the same
+computer within a short time as one (in our test, 10 within a minute and a half counted as 1). It can take
+about 10 minutes to update. It is also not protected: anyone can download the file by hand and raise it. Describe it as "at least this
+many runs, counted with users' consent", not as the number of users.
 
 ## Input
 
