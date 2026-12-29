@@ -3,8 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>S3 step by step</title>
-<meta name="description" content="Map the themes of a research field from a Scopus export with S3: pick how you want to run it (Google Colab, Claude Desktop, Claude.ai or ChatGPT, Claude Code, R or the command line) and follow three or four steps.">
+<title>S3 bibliometric analysis: map a research field from a Scopus export</title>
+<meta name="description" content="Free step-by-step guide to the S3 (Semantic Similarity Score) bibliometric method: find the themes, key papers and gaps of a research field from a Scopus export, with Google Colab, Claude, ChatGPT, Python or R.">
+<link rel="canonical" href="https://ai-growth-lab.github.io/s3-bibliometric/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="S3 bibliometric analysis: map a research field from a Scopus export">
+<meta property="og:description" content="Free step-by-step guide to the S3 (Semantic Similarity Score) bibliometric method: find the themes, key papers and gaps of a research field from a Scopus export, with Google Colab, Claude, ChatGPT, Python or R.">
+<meta property="og:url" content="https://ai-growth-lab.github.io/s3-bibliometric/">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "S3 (Semantic Similarity Score) bibliometric method",
+ "alternateName": [
+  "s3-bibliometric",
+  "s3bib",
+  "s3bibliometric"
+ ],
+ "description": "Free, open-source bibliometric method that maps the themes of a research field from titles and abstracts. Python library, R package, command line and MCP server for Claude.",
+ "url": "https://ai-growth-lab.github.io/s3-bibliometric/",
+ "applicationCategory": "Research software",
+ "operatingSystem": "Windows, macOS, Linux",
+ "license": "https://opensource.org/license/mit",
+ "isAccessibleForFree": true,
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "EUR"
+ },
+ "downloadUrl": "https://pypi.org/project/s3-bibliometric/",
+ "sameAs": [
+  "https://github.com/AI-Growth-Lab/s3-bibliometric",
+  "https://pypi.org/project/s3-bibliometric/",
+  "https://s3-bibliometric.com/"
+ ],
+ "author": [
+  {
+   "@type": "Person",
+   "name": "Hamid Bekamiri"
+  },
+  {
+   "@type": "Person",
+   "name": "Christian Richter Østergaard"
+  },
+  {
+   "@type": "Person",
+   "name": "Bram Timmermans"
+  }
+ ],
+ "citation": {
+  "@type": "ScholarlyArticle",
+  "headline": "Semantic similarity score: A new method for mapping intellectual structures in business research",
+  "author": [
+   {
+    "@type": "Person",
+    "name": "Hamid Bekamiri"
+   },
+   {
+    "@type": "Person",
+    "name": "Christian Richter Østergaard"
+   },
+   {
+    "@type": "Person",
+    "name": "Bram Timmermans"
+   }
+  ],
+  "isPartOf": {
+   "@type": "Periodical",
+   "name": "Journal of Business Research"
+  },
+  "sameAs": "https://doi.org/10.1016/j.jbusres.2026.116582"
+ }
+}
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* One shared step (export), one choice (how to run S3), the chosen way's steps, the result.
@@ -43,6 +114,7 @@ h1{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.1;letter-spacing:-.01em}
 .fact{font-size:.82rem;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:4px 12px;color:var(--muted);text-decoration:none}
 .fact b{color:var(--ink);font-weight:600}
 a.fact:hover{border-color:var(--teal)}
+.more{margin:6px 0 0;padding-left:20px}.more li{margin:4px 0}.more a{color:var(--teal)}
 .fact.live{background:var(--teal);border-color:var(--teal);color:var(--surface)}
 .fact.live b{color:var(--surface);font-weight:700}
 .refs{overflow-wrap:anywhere;margin-top:14px;font-size:.84rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;border-left:3px solid var(--teal);padding:2px 0 2px 12px}
@@ -450,6 +522,13 @@ s3bib.enrich_citations(res)</span><button class="copy" type="button">Copy</butto
     <div class="lv l2"><span class="pill">Level 2 · default</span><b>+ Who and where</b>Authors, countries, journals, funders and citation networks.</div>
     <div class="lv l3"><span class="pill">Level 3 · when you ask</span><b>+ Predictions</b>Which gaps will close, which themes will grow, who will collaborate.</div>
   </div>
+
+  <p class="levels-label" id="more">Read more</p>
+  <ul class="more" aria-labelledby="more">
+    <li><a href="map-research-field-from-scopus.html">How to map a research field from a Scopus export</a>, with code for Python, R, Colab and Claude</li>
+    <li><a href="compare-bibliometric-tools.html">S3, VOSviewer, bibliometrix, pyBibX and BERTopic: when to use which</a></li>
+    <li><a href="https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md">User guide</a>: every option and every question S3 answers</li>
+  </ul>
 </div>
 
 <script>

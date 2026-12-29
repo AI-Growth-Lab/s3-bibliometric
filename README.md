@@ -2,9 +2,11 @@
 
 # S3 — Semantic Similarity Score
 
+<!-- mcp-name: io.github.AI-Growth-Lab/s3-bibliometric -->
+
 **Map the intellectual structure of a research field from what its papers say.**
 
-S3 reads the titles and abstracts of a field's papers, finds its research themes, and shows how
+The S3 bibliometric method reads the titles and abstracts of a field's papers, finds its research themes, and shows how
 they cite and build on each other. Use it in your browser, from Claude or ChatGPT, in a notebook,
 from Python or from R.
 
@@ -144,6 +146,8 @@ Input data and where to get it: [`docs/data-format.md`](https://github.com/AI-Gr
 | | |
 |---|---|
 | [Step-by-step guide](https://ai-growth-lab.github.io/s3-bibliometric/) | Setup for Claude Desktop, Claude Code, ChatGPT, Colab and R, in pictures |
+| [Map a research field from a Scopus export](https://ai-growth-lab.github.io/s3-bibliometric/map-research-field-from-scopus.html) | The short how-to, with code for Python, R, Colab and Claude |
+| [Which tool when?](https://ai-growth-lab.github.io/s3-bibliometric/compare-bibliometric-tools.html) | S3, VOSviewer, bibliometrix, pyBibX and BERTopic compared |
 | [Scopus export](https://ai-growth-lab.github.io/s3-bibliometric/scopus-export.html) | Which fields to tick, and why |
 | [User guide](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md) | The full manual: maps and the hybrid screening, triples, networks, the three levels, the report, every option, the 28 Claude tools |
 | [R package](https://github.com/AI-Growth-Lab/s3-bibliometric/tree/main/r) | `s3bibliometric`: the same results from R |

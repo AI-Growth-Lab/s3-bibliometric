@@ -683,6 +683,10 @@ def test_r_package_version_matches_python():
     root = Path(__file__).resolve().parents[1]
     py = re.search(r'^version = "([^"]+)"', (root / "pyproject.toml").read_text(), re.M).group(1)
     r = re.search(r"^Version:\s*(\S+)", (root / "r" / "DESCRIPTION").read_text(), re.M).group(1)
+    import json
+    entry = json.loads((root / "server.json").read_text())  # the MCP registry entry
+    assert entry["version"] == entry["packages"][0]["version"] == s3bib.__version__
+    assert f"mcp-name: {entry['name']} -->" in (root / "README.md").read_text(encoding="utf-8")
     assert r == py == s3bib.__version__
 
 

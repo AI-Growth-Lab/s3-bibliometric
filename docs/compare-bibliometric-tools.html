@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S3, VOSviewer, bibliometrix, pyBibX and BERTopic: when to use which</title>
+<meta name="description" content="A plain comparison of tools for bibliometric analysis and science mapping: text-based themes (S3, BERTopic), citation and co-occurrence networks (VOSviewer, bibliometrix) and broad Python analysis (pyBibX).">
+<link rel="canonical" href="https://ai-growth-lab.github.io/s3-bibliometric/compare-bibliometric-tools.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="S3, VOSviewer, bibliometrix, pyBibX and BERTopic: when to use which">
+<meta property="og:description" content="A plain comparison of tools for bibliometric analysis and science mapping: text-based themes (S3, BERTopic), citation and co-occurrence networks (VOSviewer, bibliometrix) and broad Python analysis (pyBibX).">
+<meta property="og:url" content="https://ai-growth-lab.github.io/s3-bibliometric/compare-bibliometric-tools.html">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "S3, VOSviewer, bibliometrix, pyBibX and BERTopic: when to use which",
+ "description": "A plain comparison of tools for bibliometric analysis and science mapping: text-based themes (S3, BERTopic), citation and co-occurrence networks (VOSviewer, bibliometrix) and broad Python analysis (pyBibX).",
+ "url": "https://ai-growth-lab.github.io/s3-bibliometric/compare-bibliometric-tools.html",
+ "dateModified": "2026-12-29",
+ "author": [
+  {
+   "@type": "Person",
+   "name": "Hamid Bekamiri"
+  }
+ ],
+ "about": {
+  "@type": "SoftwareApplication",
+  "name": "S3 (Semantic Similarity Score) bibliometric method",
+  "url": "https://github.com/AI-Growth-Lab/s3-bibliometric",
+  "applicationCategory": "Research software",
+  "operatingSystem": "Windows, macOS, Linux"
+ },
+ "citation": "https://doi.org/10.1016/j.jbusres.2026.116582"
+}
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="article.css">
+</head>
+<body>
+<main>
+<a class="back" href="./">← S3 step-by-step guide</a>
+<h1>S3, VOSviewer, bibliometrix, pyBibX and BERTopic: when to use which</h1>
+<p class="answer"><b>Short answer:</b> use <b>VOSviewer</b> to draw citation, co-authorship and term networks without coding; <b>bibliometrix</b> for a complete classical bibliometric analysis in R; <b>pyBibX</b> for broad statistics and plots in Python; <b>BERTopic</b> for topic modelling of any texts; and <b>S3</b> when you want the themes of a research field from what the papers say, with citations used to check them and a report for a literature review.</p>
+<p class="mut">This page is written by the authors of S3, so read it with that in mind. The other tools are described from their own documentation, checked on 29 December 2026.</p>
+
+<div class="tbl"><table>
+<thead><tr><th>Tool</th><th>What builds the map</th><th>How you use it</th><th>Good choice when</th></tr></thead>
+<tbody>
+<tr><td>S3 (Semantic Similarity Score)</td><td>Similarity of titles and abstracts (sentence embeddings), Leiden communities; optionally combined with citations</td><td>Python, R, Google Colab, command line, Claude (MCP), web app</td><td>You want themes based on content, including recent papers with few citations, and a literature-review report</td></tr>
+<tr><td><a href="https://www.vosviewer.com/">VOSviewer</a></td><td>Citation, bibliographic coupling, co-citation or co-authorship links; co-occurrence of terms</td><td>Program with a graphical interface</td><td>You want clear network pictures without writing code</td></tr>
+<tr><td><a href="https://www.bibliometrix.org/">bibliometrix</a></td><td>Co-citation, coupling, collaboration and co-word networks</td><td>R package, with the Biblioshiny web interface</td><td>You want the whole classical workflow and many data sources</td></tr>
+<tr><td><a href="https://pypi.org/project/pybibx/">pyBibX</a></td><td>Citation, co-citation and collaboration networks; text projections and AI-supported text analysis</td><td>Python, with a web app</td><td>You want many indicators and interactive plots in Python</td></tr>
+<tr><td><a href="https://maartengr.github.io/BERTopic/">BERTopic</a></td><td>Clusters of text embeddings, described with c-TF-IDF</td><td>Python</td><td>You need flexible topic modelling, also for texts that are not papers</td></tr>
+</tbody></table></div>
+
+<h2>Text or citations: what is the difference?</h2>
+<p>Citation-based maps group papers by who they cite or who cites them. They show schools of thought and influence, but new papers and papers without reference lists are hard to place. Text-based maps group papers by what they say. They can place new papers, but depend on the abstracts and on the language model. The two answer different questions, and using both is often the best check.</p>
+<p>S3 builds its default map from text only and brings citations back afterwards, to describe the themes and test whether papers in a theme also cite each other. A hybrid option compares the text map with maps that include citations.</p>
+
+<h2>How is S3 different from BERTopic?</h2>
+<p>Both start from sentence embeddings and describe groups with c-TF-IDF. BERTopic is a general topic-modelling library. S3 is made for research literature: it builds a network of papers ordered in time, finds communities with the Leiden algorithm, and adds citation measures, central papers, bridges between themes, gaps and a review report. The <a href="https://doi.org/10.1016/j.jbusres.2026.116582">S3 paper</a> compares S3 with BERTopic, bibliographic coupling and random groups.</p>
+
+<h2>When S3 is not the best choice</h2>
+<ul>
+<li>Your records have no abstracts.</li>
+<li>Your question is about collaboration or influence only: a co-authorship or co-citation map answers it more directly.</li>
+<li>You need every paper assigned to a group: S3 leaves papers without a strong link outside the themes.</li>
+<li>You need a method with a long record of independent use: S3 was published in 2026, and VOSviewer and bibliometrix have been used for many years.</li>
+</ul>
+
+<h2>Can I combine them?</h2>
+<p>Yes. A common design is to map the themes with S3, then draw the co-citation or co-authorship network of the same Scopus export in VOSviewer or bibliometrix, and discuss where the two pictures agree. S3 also exports its networks as CSV and GraphML, for example for Gephi.</p>
+<p>To try S3 on your own data, see <a href="map-research-field-from-scopus.html">how to map a research field from a Scopus export</a>.</p>
+<footer>S3 is free and open source (MIT). Code: <a href="https://github.com/AI-Growth-Lab/s3-bibliometric">github.com/AI-Growth-Lab/s3-bibliometric</a> · Package: <a href="https://pypi.org/project/s3-bibliometric/">s3-bibliometric on PyPI</a> · Paper: Bekamiri, Østergaard &amp; Timmermans (2027), <i>Journal of Business Research</i> 219, 116582, <a href="https://doi.org/10.1016/j.jbusres.2026.116582">doi.org/10.1016/j.jbusres.2026.116582</a> · Last updated 29 December 2026.</footer>
+</main>
+</body>
+</html>

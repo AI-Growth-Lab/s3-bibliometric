@@ -1,0 +1,21 @@
+# S3 (Semantic Similarity Score) bibliometric method
+
+> Free, open-source method and software that maps the themes of a research field from the titles and abstracts of its papers, usually a Scopus export. Python package `s3-bibliometric` (import `s3bib`), R package `s3bibliometric`, command line `s3bib`, and an MCP server for Claude. Not related to Amazon S3.
+
+S3 embeds titles and abstracts with a sentence transformer, links similar papers in time order, finds communities with the Leiden algorithm, and uses citations to describe and check the themes. It writes an HTML report for a literature review. Paper: Bekamiri, Østergaard & Timmermans (2027), Journal of Business Research 219, 116582, https://doi.org/10.1016/j.jbusres.2026.116582
+
+## Guides
+- [Step-by-step guide](https://ai-growth-lab.github.io/s3-bibliometric/): choose Colab, Claude, ChatGPT, R or the command line
+- [Map a research field from a Scopus export](https://ai-growth-lab.github.io/s3-bibliometric/map-research-field-from-scopus.html): code for Python, R, Colab and Claude
+- [S3, VOSviewer, bibliometrix, pyBibX and BERTopic](https://ai-growth-lab.github.io/s3-bibliometric/compare-bibliometric-tools.html): when to use which, and when not to use S3
+- [Scopus export](https://ai-growth-lab.github.io/s3-bibliometric/scopus-export.html): which fields to tick
+
+## Documentation
+- [User guide](https://raw.githubusercontent.com/AI-Growth-Lab/s3-bibliometric/main/docs/guide.md): every option, the report, the Claude tools
+- [Method](https://raw.githubusercontent.com/AI-Growth-Lab/s3-bibliometric/main/docs/method.md)
+- [Metrics](https://raw.githubusercontent.com/AI-Growth-Lab/s3-bibliometric/main/docs/metrics.md): QI, MI, TCI, silhouette
+- [Data format](https://raw.githubusercontent.com/AI-Growth-Lab/s3-bibliometric/main/docs/data-format.md)
+
+## Code
+- [GitHub](https://github.com/AI-Growth-Lab/s3-bibliometric)
+- [PyPI](https://pypi.org/project/s3-bibliometric/)

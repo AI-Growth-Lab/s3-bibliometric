@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AI-Growth-Lab/s3-bibliometric",
+  "title": "S3 bibliometric analysis",
+  "description": "Map a research field's themes, key papers and gaps from a Scopus export (bibliometric analysis).",
+  "repository": {
+    "url": "https://github.com/AI-Growth-Lab/s3-bibliometric",
+    "source": "github"
+  },
+  "websiteUrl": "https://ai-growth-lab.github.io/s3-bibliometric/",
+  "version": "0.21.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "s3-bibliometric",
+      "version": "0.21.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SCOPUS_API_KEY",
+          "description": "Optional: Scopus API key for exact reference lists",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

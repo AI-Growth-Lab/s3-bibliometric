@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to map a research field from a Scopus export: themes, key papers and gaps</title>
+<meta name="description" content="Step by step: turn a Scopus CSV into research themes, central papers and knowledge gaps with S3 (Semantic Similarity Score), a free text-based bibliometric method for Python, R, Google Colab and Claude.">
+<link rel="canonical" href="https://ai-growth-lab.github.io/s3-bibliometric/map-research-field-from-scopus.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How to map a research field from a Scopus export: themes, key papers and gaps">
+<meta property="og:description" content="Step by step: turn a Scopus CSV into research themes, central papers and knowledge gaps with S3 (Semantic Similarity Score), a free text-based bibliometric method for Python, R, Google Colab and Claude.">
+<meta property="og:url" content="https://ai-growth-lab.github.io/s3-bibliometric/map-research-field-from-scopus.html">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "How to map a research field from a Scopus export: themes, key papers and gaps",
+ "description": "Step by step: turn a Scopus CSV into research themes, central papers and knowledge gaps with S3 (Semantic Similarity Score), a free text-based bibliometric method for Python, R, Google Colab and Claude.",
+ "url": "https://ai-growth-lab.github.io/s3-bibliometric/map-research-field-from-scopus.html",
+ "dateModified": "2026-12-29",
+ "author": [
+  {
+   "@type": "Person",
+   "name": "Hamid Bekamiri"
+  }
+ ],
+ "about": {
+  "@type": "SoftwareApplication",
+  "name": "S3 (Semantic Similarity Score) bibliometric method",
+  "url": "https://github.com/AI-Growth-Lab/s3-bibliometric",
+  "applicationCategory": "Research software",
+  "operatingSystem": "Windows, macOS, Linux"
+ },
+ "citation": "https://doi.org/10.1016/j.jbusres.2026.116582"
+}
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="article.css">
+</head>
+<body>
+<main>
+<a class="back" href="./">← S3 step-by-step guide</a>
+<h1>How to map a research field from a Scopus export</h1>
+<p class="answer"><b>Short answer:</b> export your search results from Scopus as CSV with titles, abstracts and references, then run the free <b>S3 (Semantic Similarity Score) bibliometric method</b> on the file. It groups the papers into themes by what their titles and abstracts say, shows the central papers of each theme and how the themes cite each other, and writes an HTML report for a literature review.</p>
+
+<h2>1. Export the papers from Scopus</h2>
+<p>Search, select all results, choose <b>Export → CSV</b> and tick every information group. Title and abstract are required; references, authors, affiliations and keywords unlock more of the analysis. The <a href="scopus-export.html">Scopus export guide</a> shows each step. Do not open and re-save the file in Excel: it can cut long reference lists.</p>
+
+<h2>2. Run S3</h2>
+<h3>In Google Colab, with nothing to install</h3>
+<pre>!pip install -q s3-bibliometric
+from google.colab import files
+csv = list(files.upload())[0]
+
+import s3bib
+res = s3bib.run_s3(csv)
+res.report("s3_report.html")
+files.download("s3_report.html")</pre>
+<h3>In Python or Jupyter</h3>
+<pre>pip install s3-bibliometric</pre>
+<pre>import s3bib
+res = s3bib.run_s3("scopus.csv")
+res.communities()               # themes: size, citations, years
+res.report("s3_report.html")    # the full report</pre>
+<h3>In R</h3>
+<pre>remotes::install_github("AI-Growth-Lab/s3-bibliometric", subdir = "r")
+library(s3bibliometric)
+res &lt;- s3_run("scopus.csv")
+s3_report(res, "s3_report.html")</pre>
+<h3>In Claude Desktop or Claude Code</h3>
+<p>S3 is also an MCP server, so Claude can run it on your computer and explain the results. In Claude Code:</p>
+<pre>claude mcp add s3-bibliometric -- uvx s3-bibliometric</pre>
+<p>For Claude Desktop, follow the <a href="./#claude-desktop">setup steps</a>.</p>
+
+<h2>3. Read the result</h2>
+<ul>
+<li><b>What are the themes?</b> Each theme is a group of papers with similar content, described by its distinctive terms.</li>
+<li><b>What should I read first?</b> The central papers of each theme, and its foundations inside and outside the field.</li>
+<li><b>How do the themes connect?</b> Which themes cite and build on which, and the papers that bridge them.</li>
+<li><b>How does the field develop?</b> Growing and declining themes over time.</li>
+<li><b>Where are the gaps?</b> Knowledge gaps and emerging themes, as input for your research agenda.</li>
+</ul>
+<p>The report also has a methods paragraph to adapt, and reading lists for Zotero, EndNote and Mendeley.</p>
+
+<h2>How the method works</h2>
+<ol>
+<li>Each title and abstract becomes a vector with a sentence-transformer model (all-mpnet-base-v2 by default).</li>
+<li>S3 is the cosine similarity between two papers. Links run from the earlier to the later paper.</li>
+<li>S3 tries similarity thresholds from 0.75 to 0.85 and keeps the one with the best balance of separation and coverage.</li>
+<li>The Leiden algorithm finds the communities, which are the themes.</li>
+<li>Citations describe and check the themes afterwards. They do not build the default map.</li>
+</ol>
+
+<h2>Common questions</h2>
+<h3>Can I use Web of Science or OpenAlex data?</h3>
+<p>Yes, if the file has Title and Abstract columns.</p>
+<h3>Does it work for papers in several languages?</h3>
+<p>The default model reads English. Choose the multilingual model for a corpus that mixes languages.</p>
+<h3>Why are some papers not in any theme?</h3>
+<p>Papers with no strong link to another paper stay outside the themes and are listed separately. In a small or broad search this can be a large share; check that list before you exclude anything.</p>
+<h3>Does it replace reading the papers?</h3>
+<p>No. It shows where to start and how the field is organised. Check the themes against the papers themselves, and report your search, settings and threshold.</p>
+<p>Not sure S3 is the right tool? See <a href="compare-bibliometric-tools.html">S3, VOSviewer, bibliometrix, pyBibX and BERTopic: when to use which</a>.</p>
+<footer>S3 is free and open source (MIT). Code: <a href="https://github.com/AI-Growth-Lab/s3-bibliometric">github.com/AI-Growth-Lab/s3-bibliometric</a> · Package: <a href="https://pypi.org/project/s3-bibliometric/">s3-bibliometric on PyPI</a> · Paper: Bekamiri, Østergaard &amp; Timmermans (2027), <i>Journal of Business Research</i> 219, 116582, <a href="https://doi.org/10.1016/j.jbusres.2026.116582">doi.org/10.1016/j.jbusres.2026.116582</a> · Last updated 29 December 2026.</footer>
+</main>
+</body>
+</html>
