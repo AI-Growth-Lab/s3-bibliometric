@@ -34,16 +34,16 @@ def home(tmp_path):
     return tmp_path
 
 
-def with_server(home, scenario):
+def with_server(home, scenario, **extra_env):
     """Start the server as a chat app does and run scenario(call)."""
     async def main():
-        env = {**os.environ, "S3BIB_HOME": str(home), "HF_HUB_OFFLINE": "1"}
+        env = {**os.environ, "S3BIB_HOME": str(home), "HF_HUB_OFFLINE": "1", **extra_env}
         params = StdioServerParameters(command=sys.executable, args=["-m", "s3bib.mcp_server"], env=env)
         async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
             await session.initialize()
 
-            async def call(tool, **args):
-                res = await session.call_tool(tool, args)
+            async def call(tool, on_progress=None, **args):
+                res = await session.call_tool(tool, args, progress_callback=on_progress)
                 text = res.content[0].text if res.content else ""
                 failed = getattr(res, "is_error", None) or getattr(res, "isError", None)
                 return {"tool_error": text} if failed else json.loads(text)
@@ -131,6 +131,52 @@ def test_run_of_a_server_that_was_closed_is_reported(home):
     f.write_text(json.dumps(state))
     seen = jobs.Jobs(home / "_jobs").get(job["job_id"])
     assert seen["status"] == "failed" and "server stopped" in seen["error"]
+
+
+def test_progress_bar_and_live_progress(home):
+    seen = []
+
+    async def heard(progress, total, message):
+        seen.append((progress, total, message))
+
+    async def scenario(call):
+        job = await call("start_s3_run", csv_path=str(CSV), map_relations="hybrid")
+        now = await call("get_run_status", job_id=job["job_id"], wait_seconds=1)
+        for _ in range(10):
+            end = await call("get_run_status", on_progress=heard, job_id=job["job_id"], wait_seconds=30)
+            if end["status"] not in jobs.ACTIVE:
+                break
+        return job, now, end
+    job, now, end = with_server(home, scenario)
+    assert job["progress_bar"].startswith("░" * 20 + " 0%")
+    assert now["progress_bar"].endswith(now["stage"]) and f" {now['progress_pct']}%" in now["progress_bar"]
+    assert end["status"] == "completed" and "progress_bar" not in end
+    pct = [p for p, _, _ in seen]
+    assert pct == sorted(set(pct)) and pct[-1] == 100 and all(t == 100 for _, t, _ in seen)
+    assert jobs.bar(45, "x") == "█" * 9 + "░" * 11 + " 45% · x"
+
+
+def test_map_comparison_and_citation_lookup_as_jobs(home):
+    async def scenario(call):
+        run = await finish(call, (await call("start_s3_run", csv_path=str(CSV)))["job_id"])
+        rid = run["run_id"]
+        await call("save_community_labels", run_id=rid, labels={"0": "Absorptive capacity"})
+        out = await call("compare_maps", run_id=rid)
+        if "job_id" in out:  # slower than the 20 seconds it waits
+            out = (await finish(call, out["job_id"]))["result"]
+        latest = await call("get_run_status")
+        no_key = await call("enrich_citations", run_id=rid)
+        labels = [c["label"] for c in await call_list(call, rid)]
+        return out, latest, no_key, labels, await call("compare_maps", run_id="missing")
+
+    async def call_list(call, rid):
+        return [(await call("get_community", run_id=rid, community_id=0, max_papers=1))]
+    out, latest, no_key, labels, missing = with_server(home, scenario, SCOPUS_API_KEY="")
+    assert out["recommended"] and out["table"] and out["map_relations"]
+    assert latest["kind"] == "compare_maps" and latest["result"] == out
+    assert no_key["ok"] is False and "SCOPUS_API_KEY" in no_key["how_to_fix"]
+    assert labels == ["Absorptive capacity"]
+    assert "Unknown run_id" in missing["tool_error"]
 
 
 def test_warning_for_models_trained_on_citations():

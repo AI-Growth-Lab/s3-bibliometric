@@ -261,7 +261,7 @@ files.download("s3_report.html")</span><button class="copy" type="button">Copy</
           <span class="mut">Paste rather than type (TextEdit can turn typed quotes into curly ones). If the file already has <code>"mcpServers"</code>, add only the <code>"s3-bibliometric"</code> part inside it.</span></div></li>
         <li><div><b class="do">Ask Claude</b>, naming the tools so it uses them:
           <div class="ask">Use the s3-bibliometric tools to run S3 on ~/Downloads/scopus.csv, label the themes and build the literature-review report.</div>
-          <span class="mut">Claude asks which language model to use (the default is fine) and whether you have a Scopus API key. S3 then runs in the background and Claude reports its progress; keep Claude Desktop open until it is done.</span></div></li>
+          <span class="mut">Claude asks which language model to use (the default is fine) and whether you have a Scopus API key. S3 then runs in the background and Claude shows a progress bar each time it checks, such as <code>█████████████░░░░░░░ 66%</code>. Keep Claude Desktop open until it is done.</span></div></li>
       </ol>
       <details><summary>If something goes wrong</summary><div class="inner"><ul>
         <li><b>Claude says it cannot find S3</b>, or tries to install a library itself: the tools are not loaded. Check that <b>s3-bibliometric</b> is in the tools menu of the chat box, that the config file is valid (straight quotes, every bracket closed), and restart Claude.</li>
@@ -276,7 +276,8 @@ files.download("s3_report.html")</span><button class="copy" type="button">Copy</
       <p class="intro">These chats can't run programs on your computer, so you make the report first and the chat explains it.</p>
       <ol>
         <li><div><b class="do">Make the report.</b> The easiest way is <a href="#colab" data-go="colab">Google Colab</a> (nothing to install). Or, with <a href="#command-line" data-go="cli">uv installed</a>, run in Terminal or PowerShell (change the file path):
-          <div class="cmd"><span>uvx --from s3-bibliometric s3bib report ~/Downloads/scopus.csv -o ~/Desktop/s3_report.html</span><button class="copy" type="button">Copy</button></div></div></li>
+          <div class="cmd"><span>uvx --from s3-bibliometric s3bib report ~/Downloads/scopus.csv -o ~/Desktop/s3_report.html</span><button class="copy" type="button">Copy</button></div>
+          <span class="mut">A progress bar shows there while S3 runs: under the Colab cell, or in the Terminal.</span></div></li>
         <li><div><b class="do">Open <code>s3_report.html</code> and click the downloads at the top:</b> themes table, methods paragraph and reading list.</div></li>
         <li><div><b class="do">Upload the report and those files to the chat, and ask:</b>
           <div class="ask">This is an S3 analysis of my literature. Name each theme in 3–5 words and draft the structure of my literature review, with the gaps to discuss.</div></div></li>
@@ -299,7 +300,8 @@ files.download("s3_report.html")</span><button class="copy" type="button">Copy</
         <li><div><b class="do">Add S3 to Claude Code:</b>
           <div class="cmd"><span>claude mcp add s3-bibliometric -- uvx s3-bibliometric</span><button class="copy" type="button">Copy</button></div></div></li>
         <li><div><b class="do">Ask:</b>
-          <div class="ask">Run S3 on my Scopus file, show me the themes and the papers to read first, and write the methods paragraph.</div></div></li>
+          <div class="ask">Run S3 on my Scopus file, show me the themes and the papers to read first, and write the methods paragraph.</div>
+          <span class="mut">Claude shows a progress bar while S3 runs. Keep the session open until it is done.</span></div></li>
       </ol>
       <details><summary>If something goes wrong</summary><div class="inner"><ul>
         <li>A language model does not download: run <code>uvx --from s3-bibliometric s3bib download-model multilingual</code> (or the model you chose) once in the terminal, then ask again.</li>

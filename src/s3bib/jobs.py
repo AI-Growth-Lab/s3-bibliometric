@@ -26,6 +26,12 @@ HEARTBEAT = 5.0     # seconds between "still alive" writes of an active job
 STALE_AFTER = 60.0  # an active job not written for this long belongs to a server that stopped
 
 
+def bar(pct: float, stage: str = "", width: int = 20) -> str:
+    """One line of text a chat can show: █████████░░░░░░░░░░░ 45% · Threshold scan t=0.80"""
+    done = int(width * max(0.0, min(100.0, pct)) / 100)
+    return f"{'█' * done}{'░' * (width - done)} {int(pct)}%" + (f" · {stage}" if stage else "")
+
+
 class Cancelled(BaseException):
     """Raised at a progress point of a cancelled job. A BaseException, so that no
     `except Exception` inside the analysis can swallow it."""
@@ -43,18 +49,20 @@ class Jobs:
         self._threads: List[threading.Thread] = []
 
     # ---- used by the tools -------------------------------------------------
-    def start(self, run_id: str, work: Callable[[Callable[[str, float], None]], None],
-              info: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Queue work(progress) and return the job's state at once. A second start of a run that
-        is already queued or running returns the job it has."""
+    def start(self, run_id: Optional[str], work: Callable[[Callable[[str, float], None]], Optional[dict]],
+              info: Optional[Dict[str, Any]] = None, kind: str = "run", key: Optional[str] = None) -> Dict[str, Any]:
+        """Queue work(progress) and return the job's state at once; what work returns (a small dict)
+        is kept as the job's result. A second start with the same key (default: the run_id) while
+        the first is queued or running returns the job it has."""
+        key = key or run_id
         with self._lock:
             for job in self.all():
-                if job["run_id"] == run_id and job["status"] in ACTIVE and not job["cancel_requested"]:
+                if job.get("key", job["run_id"]) == key and job["status"] in ACTIVE and not job["cancel_requested"]:
                     return job
             now = time.time()
-            job = {"job_id": f"job_{uuid.uuid4().hex[:12]}", "run_id": run_id, "status": "queued",
+            job = {"job_id": f"job_{uuid.uuid4().hex[:12]}", "kind": kind, "key": key, "run_id": run_id, "status": "queued",
                    "stage": "Waiting to start", "progress_pct": 0, "cancel_requested": False,
-                   "created": now, "started": None, "finished": None, "updated": now, "error": None,
+                   "created": now, "started": None, "finished": None, "updated": now, "error": None, "result": None,
                    **(info or {})}
             self._own[job["job_id"]] = job
             self._work[job["job_id"]] = work
@@ -130,14 +138,14 @@ class Jobs:
 
             try:
                 progress("Starting", 0.0)
-                work(progress)
+                result = work(progress)
             except Cancelled:
                 self._finish(job_id, "cancelled")
             except BaseException as ex:  # the worker must survive any failure and report it
                 log.exception("Job %s failed", job_id)
                 self._finish(job_id, "failed", error=str(ex) or type(ex).__name__)
             else:
-                self._finish(job_id, "completed", stage="Done", progress_pct=100)
+                self._finish(job_id, "completed", stage="Done", progress_pct=100, result=result)
 
     def _beat(self) -> None:
         while True:

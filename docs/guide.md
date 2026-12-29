@@ -547,8 +547,11 @@ start it on your computer with `uvx`, which installs it from PyPI, so Claude can
    `"env": {"SCOPUS_API_KEY": "your-key"}`, and restart Claude Desktop. The first run downloads the model (about 420 MB) and takes a few minutes; later
    runs are fast.
 
-   The analysis runs in the background: Claude tells you the stage and percentage, and you can say
-   "cancel the run" or, in a new chat, "how is my S3 run going?". Keep Claude Desktop open until it
+   The analysis runs in the background, and Claude shows a progress bar each time it checks:
+
+   `█████████████░░░░░░░ 66% · Threshold scan t=0.79`
+
+   You can say "cancel the run" or, in a new chat, "how is my S3 run going?". Keep Claude Desktop open until it
    is done; closing it stops the run.
 
 **Papers in several languages?** Add "use the multilingual model" to your request. S3
@@ -589,6 +592,8 @@ Then ask the same as above.
    ```
    It asks which language model to use (press Enter for the default) and whether you have a
    Scopus API key (answer n if not). Add `--level 1` for only the published S3 method.
+   A progress bar shows in the Terminal. The chat itself cannot show one, because S3 runs on your
+   computer, not in the chat; in Colab (step 2d) the bar shows under the cell.
 2. Open `s3_report.html` in your browser. At the top, click the downloads: **Themes table
    (CSV)**, **Methods paragraph**, and the **reading list (RIS)** for Zotero, EndNote or Mendeley.
 3. Upload the report and the downloaded files to Claude.ai or ChatGPT, and ask, for example:
@@ -660,8 +665,8 @@ Notes:
 |---|---|
 | `compare_maps` | Before the analysis: compare the text map with text+coupling, text+cocitation and text+direct on your corpus and recommend one |
 | `start_s3_run` | Start S3 on a CSV/XLSX in the background (year range, model, map option, strict citation matching); returns a `job_id` at once, so the chat's time limit does not apply |
-| `get_run_status` | Stage and percentage of a background run; when it is done, a compact overview (papers in and out, settings, silhouette, SII, QI/MI, largest communities) |
-| `cancel_run` | Stop a background run |
+| `get_run_status` | Progress bar, stage and percentage of a background job; when a run is done, a compact overview (papers in and out, settings, silhouette, SII, QI/MI, largest communities) |
+| `cancel_run` | Stop a background job |
 | `run_s3_analysis` | The same analysis in one waiting call, for small files or your own scripts |
 | `list_embedding_models` | The language models you can choose (default: mpnet, as in the S3 paper) |
 | `download_embedding_model` | Download a language model and check it loads, without running S3 |
@@ -689,7 +694,9 @@ Prompts: **`s3_guided`** walks through the questions stage by stage; **`s3_repor
 intellectual-structure report. Runs are saved in `~/s3bib_runs` (change it with the
 `S3BIB_HOME` environment variable).
 
-Background runs are done one at a time; a second one waits. If you choose a model trained on citation
+`compare_maps`, `enrich_citations` and `extract_triples` also go on in the background, with the same
+progress bar, when they take longer than about 20 seconds. Background jobs are done one at a time; a
+second one waits. If you choose a model trained on citation
 links, such as `specter`, the overview says that QI and MI are then not fully independent evidence for
 the communities, because the model has already learned from citations.
 

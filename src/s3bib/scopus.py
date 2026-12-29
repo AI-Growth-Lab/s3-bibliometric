@@ -135,6 +135,8 @@ def enrich_citations(res, api_key: Optional[str] = None, inst_token: Optional[st
     lists: Dict[int, str] = {}
     n_ids = n_total = 0
     n = len(eid_to_idx)
+    will_rebuild = rebuild and bool(res.config.map_weights or (res.map_choice or {}).get("auto"))
+    share = 0.7 if will_rebuild else 1.0  # of the progress bar, for the references
     for k, (eid, i) in enumerate(eid_to_idx.items()):
         try:
             cached = cdir is not None and (cdir / f"{eid}.json").exists()
@@ -153,7 +155,7 @@ def enrich_citations(res, api_key: Optional[str] = None, inst_token: Optional[st
         except Exception as e:  # keep going; report at the end
             failed.append({"eid": eid, "error": str(e)[:200]})
         if progress:
-            progress(f"Scopus references {k + 1}/{n}", (k + 1) / n)
+            progress(f"Scopus references {k + 1}/{n}", share * (k + 1) / n)
     old = len(res.citation_pairs)
     res.citation_pairs = sorted(pairs)
     received = Counter(j for _, j in res.citation_pairs)
@@ -164,10 +166,8 @@ def enrich_citations(res, api_key: Optional[str] = None, inst_token: Optional[st
         if hasattr(res, k):
             setattr(res, k, None)
     rebuilt = False
-    if rebuild and (res.config.map_weights or (res.map_choice or {}).get("auto")):
-        if progress:
-            progress("Rebuilding the map on the exact citations", 1.0)
-        res.rebuild()
+    if will_rebuild:
+        res.rebuild(progress=lambda s, p: progress(f"Rebuilding the map: {s}", share + (1 - share) * p))
         rebuilt = True
     elif res.map_choice is not None:
         res.map_choice = None  # compared on the old links; Q0 compares again on the exact ones

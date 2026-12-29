@@ -31,7 +31,7 @@ except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import Context, FastMCP as _Server
     from mcp.server.fastmcp.exceptions import ToolError
 
-from .jobs import ACTIVE, Jobs
+from .jobs import ACTIVE, Jobs, bar
 from .models import citation_note
 from .pipeline import S3Config, S3Result, run_s3
 
@@ -55,8 +55,10 @@ mcp = _Server(
         "citations from the Scopus API (needs SCOPUS_API_KEY set in this MCP server's "
         "environment; never ask the user to paste a key into the chat). "
         "Run S3 with start_s3_run, which returns a job_id at once, then call get_run_status(job_id) until "
-        "the status is completed, failed or cancelled, telling the user the stage and percentage now and then; "
-        "cancel_run stops it. (run_s3_analysis does the same in one blocking call; chat apps can time out on it.) "
+        "the status is completed, failed or cancelled. After every check while it is queued or running, show the "
+        "user its progress_bar text as it is, on a line of its own, before you check again; "
+        "cancel_run stops it. compare_maps, enrich_citations and extract_triples also go on in the background "
+        "when they take longer than about 20 seconds: they then return a job_id for get_run_status. (run_s3_analysis does the same in one blocking call; chat apps can time out on it.) "
         "Typical flow: start_s3_run (the text map, the published method, by default; "
         "map_relations=\"hybrid\" when the user asks for a hybrid map, which screens text plus each "
         "citation relation at 5-40% weight and keeps a hybrid only if it raises both silhouette and QI; "
@@ -157,16 +159,45 @@ def _compute(p: Path, run_id: str, cfg: S3Config, progress: Any) -> None:
 def _job_view(job: Dict[str, Any]) -> Dict[str, Any]:
     """What the chat sees of a job."""
     import time
-    out = {k: job[k] for k in ("job_id", "run_id", "input", "status", "stage", "progress_pct") if k in job}
+    out = {k: job[k] for k in ("job_id", "kind", "run_id", "input", "status", "stage", "progress_pct")
+           if job.get(k) is not None}
     if job["started"]:
         out["elapsed_seconds"] = round((job["finished"] or time.time()) - job["started"])
     if job["status"] in ACTIVE:
+        out["progress_bar"] = bar(job["progress_pct"], job["stage"])
+        out["next"] = "Show the user progress_bar, then call get_run_status again with this job_id."
         out["poll_after_seconds"] = 5
         if job["cancel_requested"]:
             out["message"] = "Cancel requested: the run stops at its next step."
     elif job["status"] == "failed":
         out["error"] = job["error"]
     return out
+
+
+async def _wait(job_id: str, seconds: float, ctx: Optional[Context]) -> Dict[str, Any]:
+    """The job's state once it has finished, or after `seconds` (at most 45: many chat apps give up on
+    a tool after 60). Meanwhile, clients that ask for progress notifications get every step."""
+    import asyncio
+    import time
+    end, told = time.monotonic() + max(0.0, min(45.0, seconds)), -1
+    while True:
+        job = _JOBS.get(job_id)
+        if ctx is not None and job["progress_pct"] > told:  # the protocol wants it to increase
+            told = job["progress_pct"]
+            await ctx.report_progress(told, 100, job["stage"])
+        if job["status"] not in ACTIVE or time.monotonic() >= end:
+            return job
+        await asyncio.sleep(0.5)
+
+
+async def _result_or_job(job: Dict[str, Any], ctx: Optional[Context]) -> Dict[str, Any]:
+    """The result of a job that finishes soon; else its state, to follow with get_run_status."""
+    job = await _wait(job["job_id"], 20, ctx)
+    if job["status"] == "completed":
+        return job["result"]
+    if job["status"] == "failed":
+        raise RuntimeError(job["error"])
+    return _job_view(job)
 
 
 def _run_overview(run_id: str, top_n: int = 10) -> Dict[str, Any]:
@@ -332,44 +363,45 @@ def start_s3_run(
 
 @_tool
 async def get_run_status(job_id: Optional[str] = None, wait_seconds: float = 20,
-                         top_n_communities: int = 10) -> Dict[str, Any]:
-    """Progress of a run started with start_s3_run: status (queued, running, completed, failed,
-    cancelled), stage and progress_pct. Waits up to wait_seconds (at most 45) for the run to finish
+                         top_n_communities: int = 10, ctx: Optional[Context] = None) -> Dict[str, Any]:
+    """Progress of a background job (start_s3_run, or compare_maps, enrich_citations and
+    extract_triples when they return a job_id): status (queued, running, completed, failed,
+    cancelled), stage, progress_pct and progress_bar, a text bar to show the user as it is, on its
+    own line, after every check. Waits up to wait_seconds (at most 45) for the job to finish
     before answering, so you can call it again straight away while the status is queued or running.
-    When completed it returns a compact overview: papers in and out, settings, silhouette and SII,
-    QI and MI, and the top_n_communities largest communities with their terms. Without job_id: the
-    latest job (e.g. in a new chat)."""
+    A completed S3 run returns a compact overview: papers in and out, settings, silhouette and SII,
+    QI and MI, and the top_n_communities largest communities with their terms; another completed job
+    returns its result. Without job_id: the latest job (e.g. in a new chat)."""
     import asyncio
-    import time
     if job_id is None:
         jobs = _JOBS.all()
         if not jobs:
-            raise ValueError("No background runs yet. Start one with start_s3_run, or see list_runs.")
+            raise ValueError("No background jobs yet. Start a run with start_s3_run, or see list_runs.")
         job_id = jobs[0]["job_id"]
-    end = time.monotonic() + max(0.0, min(45.0, wait_seconds))
-    job = _JOBS.get(job_id)
-    while job["status"] in ACTIVE and time.monotonic() < end:
-        await asyncio.sleep(0.5)
-        job = _JOBS.get(job_id)
+    job = await _wait(job_id, wait_seconds, ctx)
     out = _job_view(job)
     if job["status"] == "completed":
-        out.update(await asyncio.to_thread(_run_overview, job["run_id"], top_n_communities))
+        if job.get("kind", "run") == "run":
+            out.update(await asyncio.to_thread(_run_overview, job["run_id"], top_n_communities))
+        else:
+            out["result"] = job["result"]
     return out
 
 
 @_tool
 def cancel_run(job_id: str) -> Dict[str, Any]:
-    """Stop a run started with start_s3_run. A waiting run stops at once; a running one at its next
-    step (usually seconds; a model download finishes first). Nothing is saved for a cancelled run,
-    and an earlier saved result of the same run is kept. A finished run is not changed."""
+    """Stop a background job (an S3 run, or a map comparison, citation lookup or triple extraction
+    with a job_id). A waiting job stops at once; a running one at its next step (usually seconds; a
+    model download or one batch of triples finishes first). A cancelled job changes no saved run;
+    downloaded references and extracted batches are reused next time. A finished job is not changed."""
     return _job_view(_JOBS.cancel(job_id))
 
 
 @_tool
-def compare_maps(csv_path: Optional[str] = None, embedding_model: str = "mpnet",
+async def compare_maps(csv_path: Optional[str] = None, embedding_model: str = "mpnet",
                  start_year: Optional[int] = None, end_year: Optional[int] = None, seed: int = 42,
                  extended: bool = False, strict_citations: bool = False,
-                 run_id: Optional[str] = None) -> Dict[str, Any]:
+                 run_id: Optional[str] = None, ctx: Optional[Context] = None) -> Dict[str, Any]:
     """Before the full analysis: which map should S3 use for this corpus? Compares the text map
     (the published method) with text plus bibliographic coupling, co-citation or direct citation at
     5%, 10%, ... 40% weight; citations count only for pairs already close in content (the text
@@ -378,14 +410,20 @@ def compare_maps(csv_path: Optional[str] = None, embedding_model: str = "mpnet",
     communities (gain over random communities of the same sizes), on text coherence (TCI gain over
     random), stability (ARI across seeds and 90% samples) and coverage. A rule fixed in advance
     recommends a map. Show the user the table and the recommendation, then pass the chosen map to
-    run_s3_analysis as map_relations. Takes a few minutes; embeddings are cached for the run.
+    run_s3_analysis as map_relations. Returns the comparison, or
+    a job_id if it takes longer than about 20 seconds: then use get_run_status. Embeddings are cached
+    for the run.
     With run_id instead of csv_path, compares on that run's papers and citation links: use this
     after enrich_citations, so the comparison uses the exact Scopus reference lists."""
-    from .mapchoice import compare_maps as _compare
     if run_id:
-        res = _get(run_id)
-        ch = res.compare_maps(extended=extended, refresh=True, progress=False)
-        res.save(_run_dir(run_id))
+        _get(run_id)  # a clear error now if it does not exist
+        key = f"compare|{run_id}|{extended}"
+
+        def work(progress: Callable[[str, float], None]) -> Dict[str, Any]:
+            res = _get(run_id)
+            ch = res.compare_maps(extended=extended, refresh=True, progress=progress)
+            res.save(_run_dir(run_id))
+            return _comparison(ch)
     else:
         if not csv_path:
             raise ValueError("Give csv_path, or run_id for an existing run.")
@@ -394,7 +432,16 @@ def compare_maps(csv_path: Optional[str] = None, embedding_model: str = "mpnet",
             raise ValueError(f"File not found: {p}")
         cfg = S3Config(start_year=start_year, end_year=end_year, seed=seed, cache_dir=str(HOME / "_cache"),
                        model_name=embedding_model, citation_match="strict" if strict_citations else "lenient")
-        ch = _compare(p, cfg, extended=extended, progress=False)
+        key = (f"compare|{p.resolve()}|{p.stat().st_size}|{embedding_model}|{start_year}|{end_year}|{seed}|"
+               f"{extended}|{strict_citations}")
+
+        def work(progress: Callable[[str, float], None]) -> Dict[str, Any]:
+            from .mapchoice import compare_maps as _compare
+            return _comparison(_compare(p, cfg, extended=extended, progress=progress))
+    return await _result_or_job(_JOBS.start(run_id, work, kind="compare_maps", key=key), ctx)
+
+
+def _comparison(ch: Dict[str, Any]) -> Dict[str, Any]:
     t = ch["table"].drop(columns=["weights", "significant ties"], errors="ignore").round(4)
     w = ch["weights"]
     # pass the exact weights, e.g. "s3=0.8,coupling=0.2", or "text"
@@ -431,24 +478,35 @@ def download_embedding_model(embedding_model: str = "mpnet") -> Dict[str, Any]:
 
 
 @_tool
-def enrich_citations(run_id: str) -> Dict[str, Any]:
+async def enrich_citations(run_id: str, ctx: Optional[Context] = None) -> Dict[str, Any]:
     """Exact, complete reference lists from the Scopus Abstract Retrieval API, for every paper of
     the run (by EID). The in-corpus citation links become exact, and bibliographic coupling uses
     the cited Scopus IDs instead of the exported References text (which can be truncated or
     missing). If the run's map uses citation relations (or was chosen with map_relations="hybrid"),
     the map and communities are rebuilt and saved labels are dropped: label the communities after
     this step. Reads SCOPUS_API_KEY (and optional SCOPUS_INST_TOKEN) from this server's environment;
-    needs Scopus entitlement (institution network or token). About 0.2 s per paper; cached."""
-    from .scopus import ScopusAccessError, enrich_citations as _enrich
-    res = _get(run_id)
-    try:
-        stats = _enrich(res, cache_dir=str(HOME / "_scopus"), progress=False)
-    except ScopusAccessError as e:
-        return {"ok": False, "error": str(e),
-                "how_to_fix": "Add SCOPUS_API_KEY (and SCOPUS_INST_TOKEN if needed) to the env "
-                              "section of this MCP server's configuration, then restart the app."}
-    res.save(_run_dir(run_id))
-    return {"ok": True, **stats}
+    needs Scopus entitlement (institution network or token). About 0.2 s per paper; cached.
+    Returns the result, or a job_id if it takes longer than about 20 seconds: then use get_run_status."""
+    _get(run_id)  # a clear error now if it does not exist
+
+    def work(progress: Callable[[str, float], None]) -> Dict[str, Any]:
+        from .scopus import ScopusAccessError, enrich_citations as _enrich
+        res = S3Result.load(_run_dir(run_id))  # a copy, so that a cancelled job changes nothing
+        try:
+            stats = _enrich(res, cache_dir=str(HOME / "_scopus"), progress=progress)
+        except ScopusAccessError as e:
+            return {"ok": False, "error": str(e),
+                    "how_to_fix": "Add SCOPUS_API_KEY (and SCOPUS_INST_TOKEN if needed) to the env "
+                                  "section of this MCP server's configuration, then restart the app."}
+        now = _get(run_id)  # labels or triples saved in the chat while the job was running
+        if not stats["map_rebuilt"]:
+            res.labels = dict(now.labels)
+        res.triples, res.triples_done = now.triples, now.triples_done
+        res.save(_run_dir(run_id))
+        _RUNS[run_id] = res
+        return {"ok": True, **stats}
+    return await _result_or_job(
+        _JOBS.start(run_id, work, kind="enrich_citations", key=f"enrich|{run_id}"), ctx)
 
 
 @_tool
@@ -682,21 +740,19 @@ async def extract_triples(run_id: str, backend: str = "claude-code", model: Opti
                           ctx: Optional[Context] = None) -> Dict[str, Any]:
     """Extract triples (methods, data, theories, constructs, settings, findings) from the titles and
     abstracts of a run with "claude-code", "codex", "anthropic" or "openai" (see
-    triple_extraction_options), batch by batch, and add them to the run. Reports progress after
-    every batch; answers are cached, so a repeated or interrupted run resumes. Large corpora take a
-    while: tell the user the number of papers first, or test with max_papers=30."""
-    import asyncio
-    res = _get(run_id)
-    loop = asyncio.get_running_loop()
+    triple_extraction_options), batch by batch, and add them to the run. Answers are
+    cached, so a repeated or interrupted run resumes. Large corpora take a while: tell the user the
+    number of papers first, or test with max_papers=30. Returns the result, or a job_id if it takes
+    longer than about 20 seconds: then use get_run_status."""
+    _get(run_id)  # a clear error now if it does not exist
 
-    def report(stage: str, fraction: float) -> None:
-        logging.getLogger("s3bib").info(stage)
-        if ctx is not None:
-            asyncio.run_coroutine_threadsafe(ctx.report_progress(fraction, 1.0, stage), loop)
-
-    out = await asyncio.to_thread(res.extract_triples, backend, model, batch_size, max_papers, report)
-    res.save(_run_dir(run_id))
-    return out
+    def work(progress: Callable[[str, float], None]) -> Dict[str, Any]:
+        res = _get(run_id)
+        out = res.extract_triples(backend, model, batch_size, max_papers, progress)
+        res.save(_run_dir(run_id))
+        return out
+    key = f"triples|{run_id}|{backend}|{model}|{batch_size}|{max_papers}"
+    return await _result_or_job(_JOBS.start(run_id, work, kind="extract_triples", key=key), ctx)
 
 
 @_tool
@@ -729,7 +785,8 @@ def s3_triples(run_id: str) -> str:
         f"Add knowledge-graph triples to S3 run '{run_id}'. Call triple_extraction_options and ask me "
         "which route to use (my Claude or ChatGPT plan, an API key, or you in this chat). If I have a "
         "triples file, use add_triples instead. For claude-code, codex, anthropic or openai, call "
-        "extract_triples (try max_papers=30 first and show me the result). For the chat route, loop: "
+        "extract_triples (try max_papers=30 first and show me the result; if it returns a job_id, follow it "
+        "with get_run_status and show me the progress bar). For the chat route, loop: "
         "next_triple_batch, extract the triples exactly as its instructions say, save_triples with the "
         "batch's paper_ids, and after every batch tell me the progress message in one line. When done, "
         "answer_question Q39 and Q40 and summarise the methods per theme and the contested findings."

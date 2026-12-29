@@ -859,7 +859,8 @@ class S3Result:
         if (self.map_choice or {}).get("auto"):
             from .mapchoice import compare_prepared
             choice = compare_prepared(base, self.embeddings, self.citation_pairs, cfg,
-                                      extended=bool(self.map_choice.get("extended")))
+                                      extended=bool(self.map_choice.get("extended")),
+                                      progress=lambda s, p: say(f"Choosing the map: {s}", 0.5 * p))
             choice["auto"] = True
             cfg = replace(cfg, map_weights=choice["weights"], backbone=choice["backbone"],
                           text_floor=self.config.text_floor if choice.get("text_floor", True) else False)
