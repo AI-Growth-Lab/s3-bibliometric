@@ -8,6 +8,8 @@ S3 reads the titles and abstracts of a field's papers, finds its research themes
 they cite and build on each other. Use it in your browser, from Claude or ChatGPT, in a notebook,
 from Python or from R.
 
+[![S3 runs counted](https://img.shields.io/github/downloads/AI-Growth-Lab/s3-bibliometric/usage-counter/run.txt?label=S3%20runs%20counted&displayAssetName=false&color=0f6b74&style=for-the-badge)](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter)
+
 [![Paper](https://img.shields.io/badge/paper-J.%20Bus.%20Res.%20219%2C%20116582-0f6b74)](https://doi.org/10.1016/j.jbusres.2026.116582)
 [![PyPI](https://img.shields.io/pypi/v/s3-bibliometric?label=PyPI&color=0f6b74)](https://pypi.org/project/s3-bibliometric/)
 [![Downloads](https://img.shields.io/pypi/dm/s3-bibliometric?label=downloads&color=0f6b74)](https://pypistats.org/packages/s3-bibliometric)
@@ -142,7 +144,7 @@ Input data and where to get it: [`docs/data-format.md`](https://github.com/AI-Gr
 |---|---|
 | [Step-by-step guide](https://ai-growth-lab.github.io/s3-bibliometric/) | Setup for Claude Desktop, Claude Code, ChatGPT, Colab and R, in pictures |
 | [Scopus export](https://ai-growth-lab.github.io/s3-bibliometric/scopus-export.html) | Which fields to tick, and why |
-| [User guide](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md) | The full manual: maps and the hybrid screening, triples, networks, the three levels, the report, every option, the 27 Claude tools |
+| [User guide](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md) | The full manual: maps and the hybrid screening, triples, networks, the three levels, the report, every option, the 28 Claude tools |
 | [R package](https://github.com/AI-Growth-Lab/s3-bibliometric/tree/main/r) | `s3bibliometric`: the same results from R |
 | [Method](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/method.md) · [Metrics](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/metrics.md) · [Data](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/data-format.md) | The method and its measures |
 
@@ -216,6 +218,22 @@ citations and papers without reference lists are hard to place. S3 groups papers
 then uses citations to describe and validate the themes. The paper compares S3 with bibliographic
 coupling, BERTopic and random clusters (Tables 5–7).
 </details>
+
+---
+
+## 🔢 Help show that S3 is used
+
+The big number at the top is live: finished S3 runs of people who agreed to be counted. Counting is **off
+unless you say yes**, and sends only that a run finished: no name, file, papers or settings.
+
+| Where you use S3 | How to be counted |
+|---|---|
+| Claude Desktop, Claude Code | Claude asks you once; answer yes or no |
+| Terminal | `s3bib report` asks once, or run `s3bib count-usage on` |
+| Python, Colab | `s3bib.count_usage(True)` |
+| R | `s3_count_usage(TRUE)` |
+
+[Exactly what is sent, and how to switch it off](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter)
 
 ---
 

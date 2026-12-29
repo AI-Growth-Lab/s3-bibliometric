@@ -90,6 +90,14 @@ s3_models <- function() {
   as_df(pd$DataFrame(s3_module("s3bib.models")$model_table()))
 }
 
+s3_count_usage <- function(allow = NULL) {
+  if (!is.null(allow)) {
+    stopifnot(is.logical(allow), length(allow) == 1L, !is.na(allow))
+  }
+  answer <- to_r(s3_module("s3bib.usage")$count_usage(allow))
+  if (is.null(answer)) NA else isTRUE(answer)
+}
+
 s3_example <- function() {
   system.file("extdata", "openalex_sample.csv", package = "s3bibliometric", mustWork = TRUE)
 }
@@ -106,6 +114,7 @@ s3_run <- function(data, model = "mpnet", map = "text", threshold = NULL,
   cfg <- config(model, map, threshold, start_year, end_year, seed, level, method,
                 strict_citations, backbone, dedupe, cache_dir, prediction)
   py <- s3_module()$run_s3(input_data(data), cfg, progress = progress_printer(quiet))
+  if (!quiet) s3_module("s3bib.usage")$hint()
   wrap_result(py)
 }
 

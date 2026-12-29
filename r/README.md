@@ -6,6 +6,8 @@ say. It runs the [s3-bibliometric](https://github.com/AI-Growth-Lab/s3-bibliomet
 of the **same version**, so R and Python give identical results, and every improvement to the
 Python library reaches R with the next release.
 
+[![S3 runs counted](https://img.shields.io/github/downloads/AI-Growth-Lab/s3-bibliometric/usage-counter/run.txt?label=S3%20runs%20counted&displayAssetName=false&color=0f6b74&style=for-the-badge)](https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter)
+
 S3 project and code: [github.com/AI-Growth-Lab/s3-bibliometric](https://github.com/AI-Growth-Lab/s3-bibliometric) ·
 Paper: [doi.org/10.1016/j.jbusres.2026.116582](https://doi.org/10.1016/j.jbusres.2026.116582) ·
 Guide: [ai-growth-lab.github.io/s3-bibliometric](https://ai-growth-lab.github.io/s3-bibliometric/)
@@ -50,6 +52,7 @@ group diversity: `res <- s3_run(s3_example())`.
 | `s3_enrich_citations()` | Complete reference lists from the Scopus API (`SCOPUS_API_KEY` in `~/.Renviron`) |
 | `s3_save()`, `s3_load()`, `s3_export()` | Save and reload a run (also readable from Python), or write CSV files |
 | `s3_models()`, `s3_version()`, `s3_install()` | Embedding models, versions, and Python setup |
+| `s3_count_usage()` | Say whether S3 may count your finished runs (`TRUE` or `FALSE`; off by default) |
 
 Answers come back as R objects: `s3_answer(res, "Q5")$tables[[1]]` is a data frame you can plot
 or join with your own data.

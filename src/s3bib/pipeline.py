@@ -998,7 +998,12 @@ def run_s3(source: Union[str, Path, pd.DataFrame],
         else:  # no in-corpus citations: nothing to compare, so the published text map
             cfg = replace(cfg, map_weights=None)
         set_seed(cfg.seed)
-    return _run_prepared(df, emb, removed, cfg, say, choice)
+    res = _run_prepared(df, emb, removed, cfg, say, choice)
+    from . import usage
+    usage.count_run()  # only if the user agreed
+    if progress is None or progress is True:
+        usage.hint()
+    return res
 
 
 def prepare(source: Union[str, Path, pd.DataFrame], cfg: S3Config, say: ProgressCallback):

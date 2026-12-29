@@ -34,6 +34,7 @@ except ImportError:  # mcp 1.x
 from .jobs import ACTIVE, Jobs, bar
 from .models import citation_note
 from .pipeline import S3Config, S3Result, run_s3
+from .usage import WHAT_IS_SENT, count_usage
 
 # stdout is the MCP channel: send all logs to stderr.
 logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(message)s")
@@ -54,6 +55,8 @@ mcp = _Server(
         "the first run downloads the model), and (2) whether they want exact "
         "citations from the Scopus API (needs SCOPUS_API_KEY set in this MCP server's "
         "environment; never ask the user to paste a key into the chat). "
+        "If a result contains usage_question, ask the user that question once and pass on their answer with "
+        "set_usage_counting; never answer it for them. "
         "Run S3 with start_s3_run, which returns a job_id at once, then call get_run_status(job_id) until "
         "the status is completed, failed or cancelled. After every check while it is queued or running, show the "
         "user its progress_bar text as it is, on a line of its own, before you check again; "
@@ -172,6 +175,14 @@ def _job_view(job: Dict[str, Any]) -> Dict[str, Any]:
     elif job["status"] == "failed":
         out["error"] = job["error"]
     return out
+
+
+def _usage_question() -> Dict[str, str]:
+    """The opt-in question for the user, until it is answered (see s3bib.usage)."""
+    if count_usage() is not None:
+        return {}
+    return {"usage_question": "May S3 count your finished runs, so its authors can show that it is used? "
+                              + WHAT_IS_SENT + " (yes / no; you can change it later)"}
 
 
 async def _wait(job_id: str, seconds: float, ctx: Optional[Context]) -> Dict[str, Any]:
@@ -328,7 +339,7 @@ def run_s3_analysis(
     note = citation_note(res.config.model_name)
     if note:
         out["citation_independence_warning"] = note
-    return out
+    return {**out, **_usage_question()}
 
 
 @_tool
@@ -358,7 +369,15 @@ def start_s3_run(
     if not rerun and _is_saved(run_id):
         return {"status": "completed", "already_saved": True, **_run_overview(run_id)}
     job = _JOBS.start(run_id, lambda progress: _compute(p, run_id, cfg, progress), {"input": p.name})
-    return _job_view(job)
+    return {**_job_view(job), **_usage_question()}
+
+
+@_tool
+def set_usage_counting(allow: bool) -> Dict[str, Any]:
+    """Store the user's own answer to usage_question: may S3 count their finished runs? Call it only
+    after the user has answered in this chat; allow=True only if they clearly said yes. Off until
+    then. Also use it when the user asks to switch the counting on or off."""
+    return {"counting": bool(count_usage(allow)), "what_is_sent": WHAT_IS_SENT}
 
 
 @_tool

@@ -8,7 +8,9 @@ from .pipeline import S3Config, S3Result, run_s3, load_papers, set_seed
 from .questions import QUESTIONS, Answer
 from .models import EMBEDDING_MODELS, DEFAULT_MODEL
 from .scopus import enrich_citations, ScopusAccessError
+from .usage import count_usage
 
 __all__ = ["S3Config", "S3Result", "run_s3", "load_papers", "set_seed", "QUESTIONS", "Answer",
-           "EMBEDDING_MODELS", "DEFAULT_MODEL", "enrich_citations", "ScopusAccessError"]
-__version__ = "0.20.0"
+           "EMBEDDING_MODELS", "DEFAULT_MODEL", "enrich_citations", "ScopusAccessError",
+           "count_usage"]
+__version__ = "0.21.0"

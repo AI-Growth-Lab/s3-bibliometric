@@ -43,6 +43,8 @@ h1{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.1;letter-spacing:-.01em}
 .fact{font-size:.82rem;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:4px 12px;color:var(--muted);text-decoration:none}
 .fact b{color:var(--ink);font-weight:600}
 a.fact:hover{border-color:var(--teal)}
+.fact.live{background:var(--teal);border-color:var(--teal);color:var(--surface)}
+.fact.live b{color:var(--surface);font-weight:700}
 .refs{overflow-wrap:anywhere;margin-top:14px;font-size:.84rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;border-left:3px solid var(--teal);padding:2px 0 2px 12px}
 .video{margin:0}
 .video .frame{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000}
@@ -151,6 +153,7 @@ html:not(.js) .js-only{display:none}
         <span class="fact"><b>Free</b> and open source</span>
         <span class="fact">No coding needed</span>
         <a class="fact" id="s3-version" href="https://pypi.org/project/s3-bibliometric/">Latest version on <b>PyPI</b></a>
+        <a class="fact live" id="s3-runs" href="https://github.com/AI-Growth-Lab/s3-bibliometric/blob/main/docs/guide.md#the-usage-counter" title="Finished S3 runs of people who agreed to be counted" hidden><b></b> S3 runs counted</a>
       </div>
       <div class="refs" aria-label="Code, package and method">
         <span>Code and user guide: <a href="https://github.com/AI-Growth-Lab/s3-bibliometric">github.com/AI-Growth-Lab/s3-bibliometric</a> · Package: <a href="https://pypi.org/project/s3-bibliometric/">PyPI</a></span>
@@ -457,6 +460,16 @@ document.documentElement.classList.add('js');
   fetch('https://pypi.org/pypi/s3-bibliometric/json',{cache:'no-store'})
     .then(r=>r.ok?r.json():null)
     .then(d=>{const v=d&&d.info&&d.info.version; if(v&&/^[0-9][0-9A-Za-z.+-]*$/.test(v)){el.textContent='Version ';const b=document.createElement('b');b.textContent=v;el.appendChild(b);el.title='Latest release on PyPI';}})
+    .catch(()=>{});
+})();
+
+// The live number of counted runs: downloads of one file in the usage-counter release.
+(function(){
+  const el=document.getElementById('s3-runs');
+  if(!el||!window.fetch) return;
+  fetch('https://api.github.com/repos/AI-Growth-Lab/s3-bibliometric/releases/tags/usage-counter')
+    .then(r=>r.ok?r.json():null)
+    .then(d=>{const a=((d&&d.assets)||[]).find(x=>x.name==='run.txt'); if(a&&Number.isInteger(a.download_count)){el.querySelector('b').textContent=a.download_count.toLocaleString('en');el.hidden=false;}})
     .catch(()=>{});
 })();
 

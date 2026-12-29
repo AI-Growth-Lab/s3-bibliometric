@@ -185,6 +185,19 @@ def test_warning_for_models_trained_on_citations():
     assert not citation_note("mpnet") and not citation_note("multilingual")
 
 
+def test_claude_asks_about_the_usage_counter_until_it_is_answered(home):
+    async def scenario(call):
+        first = await call("start_s3_run", csv_path=str(CSV))
+        assert not (home / "_usage.json").exists()  # not decided for the user
+        answer = await call("set_usage_counting", allow=False)
+        await finish(call, first["job_id"])
+        return first, answer, await call("start_s3_run", csv_path=str(CSV), seed=5)
+    first, answer, second = with_server(home, scenario, S3BIB_COUNT_USAGE="")
+    assert first["usage_question"].startswith("May S3 count")
+    assert answer["counting"] is False and "usage_question" not in second
+    assert json.loads((home / "_usage.json").read_text())["count"] is False
+
+
 def test_error_messages_reach_the_chat(home):
     async def scenario(call):
         return (await call("run_s3_analysis", csv_path=str(home / "missing.csv")),

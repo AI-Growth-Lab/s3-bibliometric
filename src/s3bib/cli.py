@@ -39,6 +39,19 @@ def _ask_scopus() -> bool:
     return input("Use the Scopus API for exact citations? [y/N]: ").strip().lower() in ("y", "yes")
 
 
+def _ask_usage() -> None:
+    from .usage import WHAT_IS_SENT, count_usage
+    if count_usage() is not None:
+        return
+    print("\nMay S3 count your finished runs, so its authors can show that it is used?\n" + WHAT_IS_SENT +
+          "\nChange it any time: s3bib count-usage on|off", file=sys.stderr)
+    ans = input("Count my runs? [y/N]: ").strip().lower() in ("y", "yes")
+    try:
+        count_usage(ans)
+    except OSError as ex:  # the answer could not be saved: not counted
+        print(f"Could not save the answer ({ex}); runs are not counted.", file=sys.stderr)
+
+
 def progress_bar(stage: str, fraction: float, width: int = 28) -> None:
     """A one-line bar on stderr: [#########.........]  45%  stage"""
     done = int(round(width * max(0.0, min(1.0, fraction))))
@@ -128,7 +141,19 @@ def main(argv=None) -> None:
                                                "from Claude Desktop), and check they load")
     dm.add_argument("models", nargs="*", default=["mpnet"],
                     help="Model keys (s3bib models) or sentence-transformers names; default mpnet")
+    cu = sub.add_parser("count-usage", help="Say whether S3 may count your finished runs (off by default)")
+    cu.add_argument("answer", nargs="?", choices=["on", "off"], help="Without it: show the current answer")
     a = p.parse_args(argv)
+
+    if a.cmd == "count-usage":
+        from .usage import WHAT_IS_SENT, count_usage
+        now = count_usage({"on": True, "off": False}.get(a.answer))
+        print({True: "On: your finished S3 runs are counted.", False: "Off: nothing is sent.",
+               None: "Not decided, so off: nothing is sent."}[now])
+        if a.answer == "on" and not now:
+            print("DO_NOT_TRACK or S3BIB_COUNT_USAGE in your environment keeps it off.")
+        print(WHAT_IS_SENT)
+        return
 
     if a.cmd == "questions":
         from .questions import LEVELS, QUESTIONS, STAGES
@@ -206,6 +231,8 @@ def main(argv=None) -> None:
         if not interactive:
             sys.exit("Set SCOPUS_API_KEY to use --scopus.")
         os.environ["SCOPUS_API_KEY"] = getpass.getpass("Scopus API key (not shown, not saved): ").strip()
+    if interactive:
+        _ask_usage()
 
     from .pipeline import S3Config, run_s3
     cfg = S3Config(model_name=model, start_year=a.start_year, end_year=a.end_year, threshold=a.threshold,

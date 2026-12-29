@@ -10,6 +10,7 @@ on:
 
 jobs:
   publish:
+    if: startsWith(github.event.release.tag_name, 'v')  # not the usage-counter release
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

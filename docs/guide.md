@@ -18,6 +18,7 @@ Method: [method.md](method.md) · Metrics: [metrics.md](metrics.md) · Data: [da
 - [Use it without coding: Claude, ChatGPT or Colab](#use-it-without-coding-claude-chatgpt-or-colab)
 - [Use it from Python](#use-it-from-python)
 - [Use it from R](#use-it-from-r)
+- [The usage counter](#the-usage-counter)
 - [Input](#input)
 - [Notes](#notes)
 - [Tests](#tests)
@@ -665,6 +666,7 @@ Notes:
 |---|---|
 | `compare_maps` | Before the analysis: compare the text map with text+coupling, text+cocitation and text+direct on your corpus and recommend one |
 | `start_s3_run` | Start S3 on a CSV/XLSX in the background (year range, model, map option, strict citation matching); returns a `job_id` at once, so the chat's time limit does not apply |
+| `set_usage_counting` | Store your answer: may S3 count your finished runs (off until you say yes) |
 | `get_run_status` | Progress bar, stage and percentage of a background job; when a run is done, a compact overview (papers in and out, settings, silhouette, SII, QI/MI, largest communities) |
 | `cancel_run` | Stop a background job |
 | `run_s3_analysis` | The same analysis in one waiting call, for small files or your own scripts |
@@ -737,6 +739,37 @@ s3_report(res, "s3_report.html")
 
 Python is set up automatically on first use (via reticulate). The R and Python version numbers are
 always the same: a test fails if they differ, and every release updates both.
+
+## The usage counter
+
+S3 can count finished runs, so its authors can show, for example to funders, that it is used. **It is off
+unless you say yes.** The live total is the "S3 runs counted" badge in the
+[README](https://github.com/AI-Growth-Lab/s3-bibliometric#readme) and on the
+[step-by-step guide](https://ai-growth-lab.github.io/s3-bibliometric/).
+
+- **What happens when you say yes:** after each finished analysis, S3 downloads one tiny file
+  ([`run.txt`](https://github.com/AI-Growth-Lab/s3-bibliometric/releases/tag/usage-counter)) from its GitHub
+  page, and GitHub counts the downloads. Opening a saved run again is not counted.
+- **What is not sent:** your name, your file, the papers, the settings or the results. As with any
+  website, GitHub sees your computer's internet address
+  ([GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
+  S3's authors see only the total.
+- **If you are offline** nothing happens; the analysis never waits for the counter.
+
+| | On | Off |
+|---|---|---|
+| Claude | Answer yes when Claude asks, or "count my S3 runs" | "Stop counting my S3 runs" |
+| Terminal | `s3bib count-usage on` | `s3bib count-usage off` |
+| Python, Colab | `s3bib.count_usage(True)` | `s3bib.count_usage(False)` |
+| R | `s3_count_usage(TRUE)` | `s3_count_usage(FALSE)` |
+
+One answer covers Claude, Terminal, Python and R on the same computer (it is kept in
+`~/s3bib_runs/_usage.json`). In Colab, set it in each new session. `DO_NOT_TRACK=1` in the environment always
+switches it off.
+
+The number is a lower bound of use, because it leaves out everyone who did not opt in. It is also not
+protected: anyone can download the file by hand and raise it. Describe it as "runs counted with
+users' consent", not as the number of users.
 
 ## Input
 
